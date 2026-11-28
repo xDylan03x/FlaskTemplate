@@ -119,7 +119,7 @@ remain visible by default; no database migration is required.
    make setup_project
    ```
 
-   Python, Node.js/npm, Git, and a running PostgreSQL server are needed. The setup command installs the locked dependencies and creates `.env` from `.env.example` if it does not already exist. On Windows, activate the environment with `.venv\Scripts\Activate.ps1` and use a shell with `make`, or run the installation commands from the Makefile individually.
+   Python, Node.js/npm, and a running PostgreSQL server are needed. Git is used for cloning and the template update tools; running the app does not require Git or a `.git` directory. The setup command installs the locked dependencies and creates `.env` from `.env.example` if it does not already exist. On Windows, activate the environment with `.venv\Scripts\Activate.ps1` and use a shell with `make`, or run the installation commands from the Makefile individually.
 
 2. Complete the [environment and service setup](#setting-up-your-environment) below. Configure SendGrid and Twilio Verify email before creating the administrator: `create_admin` enables 2FA for that account by default.
 3. When ready, apply the database migrations and initialize the application:
@@ -148,7 +148,7 @@ remain visible by default; no database migration is required.
 
    Open [http://localhost:8080](http://localhost:8080). Keep the chosen hostname consistent with your Google OAuth callback and storage CORS settings.
 
-Run `make help` to see the available commands. `make update` also merges template changes and applies database migrations; review the Makefile before using it on an existing application.
+Run `make help` to see the available commands. `make git` fetches and merges template changes. `make update` also installs dependencies, rebuilds assets, applies database migrations, and synchronizes application defaults; review the Makefile before using it on an existing application.
 
 ### Authentication policies
 
@@ -393,8 +393,10 @@ To do this, follow these steps:
 From here, you can continue with step 1 of the "Getting Started" section above.
 
 Whenever you want to pull in new updates from this template repository, run the following commands:
-1. `git fetch template `
+1. `git fetch template`
 2. `git merge template/master`
+
+Alternatively, run `make git` for those two steps, or `make update` for the full update workflow.
 
 ### Setting up Your Environment
 
@@ -575,7 +577,7 @@ Create a Python/Flask project in Sentry and copy its project DSN into `SENTRY_DS
 | `FLASK_ENV` | Use `development` locally and `production` in production. This controls application configuration; use `--debug` separately for Flask's development server. |
 | `BYPASS_AUTHENTICATION` | Set `true` to log in with an eligible account's email and leave the password blank. Only works when `FLASK_ENV=development`; skips password checks and 2FA and flashes a warning after login. Defaults to `false`. |
 | `ADMIN_PANEL` | Enables the diagnostic/admin panel when `true`; the production example uses `false`. Access also requires the relevant user permission. |
-| `TRUSTED_HOSTS` | Comma-separated accepted hostnames, without schemes or paths, such as `localhost:8080,127.0.0.1:8080` or `app.example.com`. Keep this aligned with the URLs people use. |
+| `TRUSTED_HOSTS` | Comma-separated accepted hostnames, without schemes or paths, such as `localhost:8080,127.0.0.1:8080` or `app.example.com`. Whitespace and empty entries are ignored. Production requires at least one hostname; missing or empty values use localhost defaults in development. Keep this aligned with the URLs people use. |
 | `BEHIND_PROXY` | Set `true` only when the app is behind one trusted reverse proxy that supplies forwarding headers. The app applies ProxyFix for one proxy hop. Use `false` for direct local access. |
 | `APP_PORT` | Gunicorn's local bind port. The Flask development server still needs its own `--port` argument. |
 | `GUNICORN_WORKERS` | Number of worker processes; example value `2`. |

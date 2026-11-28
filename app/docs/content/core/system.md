@@ -28,7 +28,7 @@ Any changes made to the system settings will take effect immediately.
 1. From the system settings page, click the "Admin Panel" button next to the page title. This button appears only when the `ADMIN_PANEL` configuration option is enabled and you have the "System - Admin" permission.
 
 If you have the "System - Admin" permission but not the "System - Update" permission, you will not see the "System" tab in the system settings menu. Instead, access the admin panel [here]({{ url_for('core.admin') }}).
-From here you can view system platform info, GIT repository info, application configuration info, and all of the registered routes, blueprints, and extensions.
+From here you can view system platform info, application configuration info, and all of the registered routes, blueprints, and extensions.
 You can also query the database directly from this page (read-only commands).  
 If you'd like to connect to the database from another tool, you can use the `SQLALCHEMY_DATABASE_URI` config option for reference.  
 

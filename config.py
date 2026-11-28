@@ -1,13 +1,11 @@
 import os
 import logging
 from dotenv import load_dotenv
-from git import Repo
 
 
 class Config:
     def __init__(self):
         basedir = os.path.abspath(os.path.dirname(__file__))
-        repo = Repo(search_parent_directories=True)
         # After creating a .env file (you can use .env.example as a template), this will load it
         load_dotenv(os.path.join(basedir, ".env"))
 
@@ -17,14 +15,6 @@ class Config:
 
         # Site Basics
         self.ADMIN_PANEL = os.getenv("ADMIN_PANEL", 'False').lower() in ('true', '1', 't')
-
-        self.MAIN_REPO_URL = None
-        self.TEMPLATE_REPO_URL = None
-        try:
-            self.MAIN_REPO_URL = repo.remotes['origin'].url or None
-            self.TEMPLATE_REPO_URL = repo.remotes['template'].url or None
-        except:
-            pass
 
         # File uploads
         self.S3_UPLOAD_ENDPOINT_URL = os.environ.get("S3_UPLOAD_ENDPOINT_URL") or None
@@ -39,14 +29,15 @@ class Config:
         }
 
         # Trusted Hosts
-        trusted = os.environ.get("TRUSTED_HOSTS", None)
-        if not trusted:
+        trusted = os.environ.get("TRUSTED_HOSTS")
+        self.TRUSTED_HOSTS = (
+            [item.strip() for item in trusted.split(",") if item.strip()]
+            if trusted is not None else []
+        )
+        if not self.TRUSTED_HOSTS:
             if self.FLASK_ENV == "production":
                 raise RuntimeError("TRUSTED_HOSTS must be configured in production.")
-            if trusted is None:
-                self.TRUSTED_HOSTS = ["localhost:8080", "127.0.0.1:8080"]
-            else:
-                self.TRUSTED_HOSTS = [item.strip() for item in trusted.split(",") if item.strip()]
+            self.TRUSTED_HOSTS = ["localhost:8080", "127.0.0.1:8080"]
 
         # Database URI
         self.SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", None)
