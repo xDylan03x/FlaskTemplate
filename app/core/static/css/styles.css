@@ -48,7 +48,7 @@
     }
 
     .form-error {
-        @apply label text-red-600;
+        @apply label text-error;
     }
 
     .form-help {

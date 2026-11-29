@@ -1,7 +1,7 @@
 {% extends 'system-settings/base.html' %}
 {% block settings_actions %}
     {% if config.get('ADMIN_PANEL', False) and current_user.can('system.admin') %}
-        <a class="btn btn-sm btn-neutral" href="{{ url_for('core.admin') }}">Admin Panel</a>
+        <a class="btn btn-sm" href="{{ url_for('core.admin') }}">Admin Panel</a>
     {% endif %}
 {% endblock %}
 {% block settings_content %}
