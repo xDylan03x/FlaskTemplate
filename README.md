@@ -413,7 +413,7 @@ The database and secret key are the foundation. SendGrid provides account emails
 Application identity is stored in the database and can be edited on the System
 Settings page: `application.name`, `application.abbreviation`,
 `application.default_theme`, and `application.admin_email`. The admin email
-receives bug reports and appears as the contact address in documentation; it is
+receives feedback and appears as the contact address in documentation; it is
 independent of the account email entered at the `create_admin` prompts.
 
 For an existing installation, run `flask --app app update_app` with your old

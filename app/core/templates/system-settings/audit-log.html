@@ -1,9 +1,4 @@
 {% extends 'system-settings/base.html' %}
-{% block settings_actions %}
-    {% if tab == 'api_keys' %}
-        <a class="btn btn-sm btn-ghost w-full sm:w-auto" href="{{ url_for('core.api_keys') }}">All API Keys</a>
-    {% endif %}
-{% endblock %}
 {% block settings_content %}
     {% set actor_labels = api_key_labels|default({}) %}
     <form method="get" x-data @change="$el.requestSubmit()" class="flex flex-col gap-4 sm:flex-row sm:items-end">

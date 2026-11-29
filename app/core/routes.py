@@ -8,7 +8,7 @@ from app.core import core
 from app import db, twilio_client, audit, sm
 from .forms import ChangePasswordForm, ProfileSettingsForm, NotificationSettingsForm, SecuritySettingsForm, \
     SetupAccountForm, NewUserForm, TOTPVerifyForm, CreateAccountForm, DeviceManagerForm, \
-    build_edit_user_form, ApplicationSettingsForm, build_system_settings_form, BugReportForm, build_group_form, \
+    build_edit_user_form, ApplicationSettingsForm, build_system_settings_form, FeedbackForm, build_group_form, \
     TestEmailForm, TestSMSForm, ConfirmActionForm, build_api_key_form, MassNotificationForm
 import phonenumbers
 from app.model_managers import UserManager, UserDeviceManager, FileManager, NotificationManager, SystemManager, APIKeyManager
@@ -761,26 +761,27 @@ def admin_sql_console():
         return render_template("system-settings/sql-results.html", error=str(e), query=query, columns=[], rows=[], row_count=0)
 
 
-@core.route('/bug-report', methods=["GET", "POST"])
+@core.route('/bug-report', methods=["GET", "POST"], endpoint='bug_report')
+@core.route('/feedback', methods=["GET", "POST"])
 @login_required
-def bug_report():
-    if not sm.system_setting('application.enable_bug_reports'):
+def feedback():
+    if not sm.system_setting('application.enable_feedback'):
         abort(404)
-    form = BugReportForm()
+    form = FeedbackForm()
     if form.validate_on_submit():
         admin_email = sm.system_setting('application.admin_email')
         if not admin_email:
-            flash('Bug reports are unavailable until an admin email is configured in system settings.', 'error')
-            return render_template('bug-report.html', title="Bug Report", form=form)
-        subject = f"New Bug Report Submission for {sm.system_setting('application.name')}"
+            flash('Feedback is unavailable until an admin email is configured in system settings.', 'error')
+            return render_template('feedback.html', title="Feedback", form=form)
+        subject = f"New Feedback Submission for {sm.system_setting('application.name')}"
         body = (f"User: {current_user.name} ({current_user.email})\n\n"
-                f"Report Subject: {form.subject.data.strip()}\n"
-                f"Report Message:\n{form.message.data.strip()}\n")
+                f"Feedback Subject: {form.subject.data.strip()}\n"
+                f"Feedback Message:\n{form.message.data.strip()}\n")
         send_email(subject, body, admin_email)
-        audit.log("User submitted bug report", actor=current_user)
-        flash('Your report has been sent. You should hear from an administrator soon.', 'success')
-        return redirect(url_for('core.bug_report'))
-    return render_template('bug-report.html', title="Bug Report", form=form)
+        audit.log("User submitted feedback", actor=current_user)
+        flash('Your feedback has been sent.', 'success')
+        return redirect(url_for('core.feedback'))
+    return render_template('feedback.html', title="Feedback", form=form)
 
 
 @core.route("/external-redirect")

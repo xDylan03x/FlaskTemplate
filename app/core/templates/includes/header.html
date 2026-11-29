@@ -123,10 +123,10 @@
                                 <i class="bi bi-book inline-flex items-center justify-center leading-none text-base size-4" aria-hidden="true"></i>
                                 Documentation
                             </a></li>
-                            {% if system_setting('application.enable_bug_reports') %}
-                                <li><a href="{{ url_for('core.bug_report') }}">
+                            {% if system_setting('application.enable_feedback') %}
+                                <li><a href="{{ url_for('core.feedback') }}">
                                     <i class="bi bi-chat-square-text inline-flex items-center justify-center leading-none text-base size-4" aria-hidden="true"></i>
-                                    Bug Report
+                                    Feedback
                                 </a></li>
                             {% endif %}
                             <li>

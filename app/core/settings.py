@@ -11,8 +11,8 @@ settings = [
     SettingSpec(key="Name", group="Application", description="Application name shown in pages and messages.", default="Unnamed App", scope="system"),
     SettingSpec(key="Abbreviation", group="Application", description="Short application name shown in page titles.", default="UA", scope="system"),
     SettingSpec(key="Default Theme", group="Application", description="Default appearance when a user has not chosen a theme.", default="light", scope="system"),
-    SettingSpec(key="Admin Email", group="Application", description="Contact address shown in documentation and used for bug reports.", default="", scope="system"),
-    SettingSpec(key="Enable Bug Reports", group="Application", description="Allow users to submit bug reports.", default=True, scope="system"),
+    SettingSpec(key="Admin Email", group="Application", description="Contact address shown in documentation and used for feedback.", default="", scope="system"),
+    SettingSpec(key="Enable Feedback", group="Application", description="Allow users to submit feedback.", default=True, scope="system", storage_key="application.enable_bug_reports"),
     SettingSpec(key="Allow Account Creation", group="Authentication", description="Allow users to create an account (does not affect account creation in the user management tab).", default=True, scope="system", storage_key="allow_account_creation"),
     SettingSpec(key="Strict Login", group="Authentication", description="Block users from signing in with suspicious user agents.", default=True, scope="system", storage_key="strict_login"),
 ]

@@ -263,15 +263,15 @@ class APIKeyForm(FlaskForm):
                 raise ValidationError('Expiration must be today or later (UTC).')
 
 
-class BugReportForm(FlaskForm):
+class FeedbackForm(FlaskForm):
     subject = SelectField(
         'Subject',
-        choices=['Issue/Bug', 'Feature Request', 'Account/Access', 'Other'],
-        default='Issue/Bug',
+        choices=['General Feedback', 'Issue/Bug', 'Feature Request', 'Account/Access', 'Other'],
+        default='General Feedback',
         validators=[DataRequired()],
     )
     message = TextAreaField('Message', validators=[DataRequired()])
-    submit = SubmitField('Submit Report')
+    submit = SubmitField('Send Feedback')
 
 
 def build_edit_user_form(permission_manager):
