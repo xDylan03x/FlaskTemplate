@@ -32,12 +32,14 @@
             {% endfor %}
         </div>
 
-        <button type="button" class="btn btn-sm btn-soft btn-error mt-4" onclick="delete_modal.showModal()" {% if not current_user.can('groups.delete') %}disabled{% endif %}>Delete Group</button>
-
         {% include 'system-settings/group-permissions.html' %}
 
         {{ form.submit(class='btn btn-primary mt-8 w-full') }}
     </form>
+
+    <div class="mt-8 border-t border-base-300 pt-6">
+        <button type="button" class="btn btn-sm btn-soft btn-error" onclick="delete_modal.showModal()" {% if not current_user.can('groups.delete') %}disabled{% endif %}>Delete Group</button>
+    </div>
 
     <dialog id="delete_modal" class="modal modal-bottom sm:modal-middle">
         <div class="modal-box">

@@ -10,7 +10,7 @@
         <div class="collapse-content">
             <p class="form-help">Members inherit {{ enabled_label }} and {{ disabled_label }} definitions. Not defined uses the member's individual value. {{ enabled_label }} wins when groups disagree.</p>
             {% if not current_user.can(management_permission) %}
-                <p class="support text-base-content/80">You do not have permission to change group {{ section_title | lower }}. You can still manage group membership.</p>
+                <p class="support">You do not have permission to change group {{ section_title | lower }}. You can still manage group membership.</p>
             {% endif %}
             <div class="divide-y divide-base-300">
                 {% for group_title, permissions in permission_groups.items() if (group_title == 'Authentication Policies') == policies %}

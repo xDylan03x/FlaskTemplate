@@ -6,7 +6,7 @@
 
 {% if query %}
     <div class="mb-4 rounded-box border border-base-300 bg-base-200 p-4">
-        <div class="text-xs uppercase tracking-wide text-base-content/60 mb-2">
+        <div class="text-xs uppercase tracking-wide text-base-content/70 mb-2">
             Query
         </div>
         <pre class="whitespace-pre-wrap text-sm font-mono">{{ query }}</pre>
@@ -14,16 +14,16 @@
 {% endif %}
 
 {% if rows %}
-    <div class="mb-3 text-sm text-base-content/60">
+    <div class="mb-3 text-sm text-base-content/70">
         {{ row_count }} row{{ '' if row_count == 1 else 's' }} returned.
     </div>
 
-    <div class="overflow-x-auto rounded-box border border-base-300">
+    <div class="table-container">
         <table class="table table-sm">
             <thead>
             <tr>
                 {% for column in columns %}
-                    <th>{{ column }}</th>
+                    <th scope="col">{{ column }}</th>
                 {% endfor %}
             </tr>
             </thead>
@@ -47,7 +47,7 @@
         </table>
     </div>
 {% elif not error %}
-    <div class="rounded-box border border-base-300 p-4 text-sm text-base-content/60">
+    <div class="rounded-box border border-base-300 p-4 text-sm text-base-content/70">
         Query executed successfully, but no rows were returned.
     </div>
 {% endif %}

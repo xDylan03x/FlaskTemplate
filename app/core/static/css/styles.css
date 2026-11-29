@@ -1,3 +1,4 @@
+@import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css");
 @import "tailwindcss";
 @import "tailwindcss/preflight.css" layer(base);
 @import "./custom-themes.css";
@@ -16,7 +17,7 @@
     }
 
     .support {
-        @apply text-sm font-light text-pretty;
+        @apply text-sm font-normal text-pretty text-base-content/70;
     }
 
     .standard {
@@ -52,7 +53,7 @@
     }
 
     .form-help {
-        @apply text-sm mt-1 font-light text-base-content/80;
+        @apply text-sm mt-1 font-normal text-base-content/70;
     }
 
     .centered-container {
@@ -69,5 +70,48 @@
 
     .sidebar-menu :where(li > a, li > details > summary):not(.menu-active):is(:hover, :focus-visible) {
         @apply text-base-content;
+    }
+}
+
+@layer utilities {
+    .table-container {
+        @apply overflow-x-auto rounded-box border border-base-300 bg-base-100;
+    }
+
+    .table-container .table {
+        @apply w-full text-sm;
+    }
+
+    .table-container .table :where(th, td) {
+        @apply px-3 py-4 sm:px-5;
+    }
+
+    .table-container .table thead {
+        @apply bg-base-200/60 text-base-content/70;
+    }
+
+    .table-container .table thead th {
+        @apply py-3 text-xs font-medium whitespace-nowrap;
+    }
+
+    .table-container .table :where(thead, tbody) tr:not(:last-child),
+    .table-container .table thead tr {
+        @apply border-b border-base-300/60;
+    }
+
+    .table-container .table tbody tr {
+        @apply transition-colors;
+    }
+
+    .table-container .table tbody tr:is(:hover, :focus-within) {
+        @apply bg-base-200/40;
+    }
+
+    .table-container .table td[colspan] {
+        @apply py-10;
+    }
+
+    .table-container .table-sm :where(th, td) {
+        @apply px-3 py-2;
     }
 }

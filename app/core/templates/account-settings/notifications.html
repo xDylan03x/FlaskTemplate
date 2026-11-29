@@ -2,10 +2,8 @@
 {% block settings_content %}
 
     {% if not current_user.phone_number %}
-        <div role="status" class="alert alert-horizontal bg-base-200 border border-base-300 text-sm text-base-content/80 shadow-none mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 shrink-0 text-base-content/60" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25h1.5v5.25m-1.5-9h.008v.008h-.008V7.5ZM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-            </svg>
+        <div role="status" class="alert alert-horizontal bg-base-200 border border-base-300 text-sm text-base-content/70 shadow-none mb-4">
+            <i class="bi bi-info-circle inline-flex items-center justify-center leading-none text-xl size-5 shrink-0 text-base-content/60" aria-hidden="true"></i>
             <p>Text notifications won't work without a phone number. <a class="link link-hover font-medium" href="{{ url_for('core.profile_settings') }}">Add one in your profile</a>.</p>
         </div>
     {% endif %}
@@ -13,25 +11,25 @@
     <form action="" method="post">
         {{ form.csrf_token }}
 
-        <div class="overflow-x-auto">
+        <div class="table-container">
             <table class="table table-auto w-full">
                 <thead>
                 <tr>
-                    <th></th>
-                    <th>Email</th>
-                    <th>Text</th>
+                    <th scope="col"><span class="sr-only">Notification</span></th>
+                    <th scope="col" class="text-center">Email</th>
+                    <th scope="col" class="text-center">Text</th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr class="hover:bg-base-300">
+                <tr>
                     <td class="max-w-96">
-                        <p class="standard font-medium text-base-content">Security Alerts</p>
+                        <p class="text-sm font-medium text-base-content">Security Alerts</p>
                         <p class="form-help">Changes such as password resets, phone number updates, new device logins, etc.</p>
                     </td>
-                    <td>
+                    <td class="text-center">
                         {{ form.security_alerts_email(class="toggle", id="security_alerts_email", type="checkbox") }}
                     </td>
-                    <td>
+                    <td class="text-center">
                         {{ form.security_alerts_text(class="toggle", id="security_alerts_text", type="checkbox") }}
                     </td>
                 </tr>
@@ -39,7 +37,7 @@
             </table>
         </div>
 
-        <p class="support text-base-content/80 mt-4">Looking for past notifications? <a class="link" href="{{ url_for('core.all_notifications') }}">View All Notifications</a></p>
+        <p class="support mt-4">Looking for past notifications? <a class="link" href="{{ url_for('core.all_notifications') }}">View All Notifications</a></p>
 
         {{ form.submit(class='btn btn-primary mt-8 w-full') }}
 

@@ -10,7 +10,7 @@
         <div class="collapse-content">
             <div class="divide-y divide-base-300">
                 {% if not current_user.can(management_permission) %}
-                    <p class="support text-base-content/80">You do not have permission to manage {{ section_title | lower }}.</p>
+                    <p class="support">You do not have permission to manage {{ section_title | lower }}.</p>
                 {% endif %}
                 {% for group, permissions in permission_groups.items() if (group == 'Authentication Policies') == policies %}
                     <div class="py-4">

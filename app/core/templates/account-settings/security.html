@@ -19,16 +19,20 @@
         <div class="mt-4 flex flex-wrap gap-2">
             <a class="btn btn-sm btn-soft" href="{{ url_for('core.change_password') }}">Change Password</a>
             <a class="btn btn-sm btn-soft" href="{{ url_for('core.login_history') }}">Login History</a>
-            {% if current_user.totp_verified %}
-                <button type="button" class="btn btn-sm btn-outline btn-error" onclick="totp_modal.showModal()">Disable TOTP</button>
-            {% else %}
+            {% if not current_user.totp_verified %}
                 <button type="submit" class="btn btn-sm btn-soft" formaction="{{ url_for('core.enable_totp') }}" formmethod="post">Enable TOTP</button>
             {% endif %}
-            <button type="button" class="btn btn-sm btn-soft btn-error" onclick="lockdown_modal.showModal()">Lockdown Account</button>
         </div>
 
         {{ form.submit(class='btn btn-primary mt-8 w-full') }}
     </form>
+
+    <div class="mt-8 border-t border-base-300 pt-6 flex flex-wrap gap-2">
+        {% if current_user.totp_verified %}
+            <button type="button" class="btn btn-sm btn-soft btn-error" onclick="totp_modal.showModal()">Disable TOTP</button>
+        {% endif %}
+        <button type="button" class="btn btn-sm btn-soft btn-error" onclick="lockdown_modal.showModal()">Lockdown Account</button>
+    </div>
 
     <dialog id="totp_modal" class="modal modal-bottom sm:modal-middle">
         <div class="modal-box">

@@ -12,6 +12,7 @@
     "@uppy/image-editor": "^4.2.0",
     "@uppy/webcam": "^5.1.0",
     "@uppy/xhr-upload": "^5.2.0",
+    "bootstrap-icons": "^1.13.2",
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {

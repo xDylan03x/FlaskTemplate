@@ -6,10 +6,8 @@
         <div class="drawer-content px-4 py-8 md:px-12 md:py-12">
             <div class="w-full max-w-4xl">
                 <div class="flex flex-row gap-4 items-center mb-4">
-                    <label for="my-drawer-3" class="btn btn-sm btn-square btn-ghost drawer-button lg:hidden">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
-                        </svg>
+                    <label for="my-drawer-3" aria-label="Open sidebar" class="btn btn-sm btn-square btn-ghost drawer-button lg:hidden">
+                        <i class="bi bi-list inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
                     </label>
                     {% if not article %}
                         <h3 class="h3 text-base-content">{{ title }}</h3>
@@ -18,15 +16,13 @@
                 {% block catalog_content %}{% endblock %}
             </div>
         </div>
-        <div class="drawer-side">
+        <div class="drawer-side z-40 lg:z-10">
             <label for="my-drawer-3" aria-label="close sidebar" class="drawer-overlay"></label>
             <div class="bg-base-200 min-h-full w-80 p-8">
-                <h3 class="h3 text-base-content">Documentation</h3>
+                <h3 class="text-xl font-semibold text-base-content/70 mb-3">Documentation</h3>
                 <ul class="menu sidebar-menu w-full">
                     <li><a class="{% if tab == 'all' %}menu-active{% endif %}" href="{{ url_for('docs.articles') }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6 shrink-0" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
-                        </svg>
+                        <i class="bi bi-house inline-flex items-center justify-center leading-none text-lg size-5 shrink-0" aria-hidden="true"></i>
                         All Articles
                     </a></li>
 
@@ -36,9 +32,7 @@
                                 <summary class="{% if tab == group.slug %}menu-active{% endif %}">
                                     <a href="{{ url_for('docs.articles', slug=group.slug) }}"
                                        class="flex flex-1 items-center gap-2">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6 shrink-0" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
-                                        </svg>
+                                        <i class="bi bi-folder2-open inline-flex items-center justify-center leading-none text-lg size-5 shrink-0" aria-hidden="true"></i>
                                         {{ group.title }}
                                     </a>
                                 </summary>

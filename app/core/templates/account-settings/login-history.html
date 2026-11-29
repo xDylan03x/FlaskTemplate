@@ -12,17 +12,11 @@
                             <div class="flex size-8 shrink-0 items-center justify-center rounded-full border
                                 {% if not credential_valid %}border-warning/40 bg-warning/15 text-warning{% elif record.user_device.device_trusted %}border-success/20 bg-success/10 text-success{% else %}border-error/40 bg-error/15 text-error{% endif %}">
                                 {% if not credential_valid %}
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                                    </svg>
+                                    <i class="bi bi-clock-history inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
                                 {% elif record.user_device.device_trusted %}
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
-                                    </svg>
+                                    <i class="bi bi-check2 inline-flex items-center justify-center leading-none text-base size-4" aria-hidden="true"></i>
                                 {% else %}
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-5" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
-                                    </svg>
+                                    <i class="bi bi-x inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
                                 {% endif %}
                             </div>
 
@@ -35,17 +29,17 @@
                                         <span class="badge badge-sm badge-soft badge-primary">This Device</span>
                                     {% endif %}
                                 </div>
-                                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/80">
+                                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/70">
                                     <div class="flex min-w-0 max-w-full gap-1.5">
-                                        <span class="shrink-0 text-base-content/60">IP Address:</span>
+                                        <span class="shrink-0 text-base-content/70">IP Address:</span>
                                         <span class="min-w-0 break-all">{{ record.ip_address }}</span>
                                     </div>
                                     <div class="flex gap-1.5">
-                                        <span class="text-base-content/60">Device:</span>
+                                        <span class="text-base-content/70">Device:</span>
                                         <span>{{ 'Expired' if not credential_valid else ('Trusted' if record.user_device.device_trusted else 'Untrusted') }}</span>
                                     </div>
                                     <div class="flex min-w-0 max-w-full gap-1.5">
-                                        <span class="shrink-0 text-base-content/60">Auth Source:</span>
+                                        <span class="shrink-0 text-base-content/70">Auth Source:</span>
                                         <span class="min-w-0 break-words">{{ record.login_token.auth_source }}</span>
                                     </div>
                                 </div>
@@ -57,7 +51,7 @@
         </div>
 
         <div class="flex items-center justify-between gap-4 mt-8">
-            <div class="text-sm text-base-content/80">
+            <div class="text-sm text-base-content/70">
                 Page {{ records.page }} of {{ records.pages }}
             </div>
 
