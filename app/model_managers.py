@@ -68,10 +68,13 @@ class UserManager:
             profile_picture_url = f'https://api.dicebear.com/10.x/initials/svg?size=50&initialsVariant=alt:1&lettersVariant=double:1&seed={user.name}'
         user.profile_picture_url = profile_picture_url
         db.session.add(user)
-        db.session.commit()
+        db.session.flush()
         # Default settings
         for setting in sm.all(include_hidden=True):
-            user.set_setting(setting.setting, setting.default)
+            default = setting.default
+            if setting.setting == 'preferences.theme':
+                default = sm.system_setting('application.default_theme') or default
+            user.set_setting(setting.setting, default)
         # Default permissions
         for perm in pm.all(include_hidden=True):
             user.set_permission(perm.permission, perm.default)
