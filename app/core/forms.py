@@ -1,12 +1,15 @@
 from datetime import datetime, timezone
+import json
 from flask_wtf import FlaskForm
-from wtforms import SubmitField, PasswordField, StringField, SelectField, BooleanField, EmailField, SelectMultipleField, DateField
+from wtforms import SubmitField, PasswordField, StringField, SelectField, BooleanField, EmailField, SelectMultipleField, DateField, Form, FormField
 from wtforms.fields.simple import TelField, HiddenField, TextAreaField
 from wtforms.validators import DataRequired, Email, EqualTo, Optional, Length, ValidationError
 import phonenumbers
-from app import db
+from app import db, shortcuts, sm
 from app.models import User
 from .helper import normalize_phone_number, route_url
+from .settings import SHORTCUT_SLOTS
+from .speed_dial import DEFAULT_SHORTCUT_ICON, SHORTCUT_ICON_CHOICES, normalize_shortcut_icon, shortcut_preferences, shortcut_url
 
 COUNTRY_CODE_CHOICES = [
     ("US", "US +1"),
@@ -126,15 +129,87 @@ class ProfileSettingsForm(PhoneNumberForm):
     submit = SubmitField('Save')
 
 
+class ShortcutPreferenceForm(Form):
+    unavailable_choice = '_unavailable'
+
+    choice = SelectField('Destination', default='')
+    url = StringField('URL')
+    icon = SelectField('Icon', choices=SHORTCUT_ICON_CHOICES, default=DEFAULT_SHORTCUT_ICON)
+    custom_icon = StringField('Bootstrap Icon class')
+
+    def validate_url(self, field):
+        if self.choice.data != 'custom':
+            return
+        field.data = (field.data or '').strip()
+        if not shortcut_url(field.data):
+            raise ValidationError('Enter a relative URL or an absolute HTTP or HTTPS URL.')
+        if len(self.setting_value()) > 2048:
+            raise ValidationError('Enter a shorter URL.')
+
+    def validate_custom_icon(self, field):
+        if self.choice.data == 'custom' and self.icon.data == 'custom':
+            if not normalize_shortcut_icon(field.data or ''):
+                raise ValidationError('Enter a Bootstrap Icon class such as bi-airplane.')
+
+    def setting_value(self) -> str | None:
+        if self.choice.data == self.unavailable_choice:
+            return None
+        if self.choice.data != 'custom':
+            return self.choice.data
+        preference = {'url': self.url.data, 'icon': self.icon.data}
+        if self.icon.data == 'custom':
+            preference['custom_icon'] = normalize_shortcut_icon(self.custom_icon.data or '')
+        return json.dumps(preference, ensure_ascii=False, separators=(',', ':'))
+
+
 class ApplicationSettingsForm(FlaskForm):
     theme = SelectField("Visual Theme", choices=THEME_CHOICES, default="light", validators=[DataRequired()])
+    shortcut_1 = FormField(ShortcutPreferenceForm, label='Shortcut 1')
+    shortcut_2 = FormField(ShortcutPreferenceForm, label='Shortcut 2')
+    shortcut_3 = FormField(ShortcutPreferenceForm, label='Shortcut 3')
+    shortcut_4 = FormField(ShortcutPreferenceForm, label='Shortcut 4')
     submit = SubmitField('Save')
+
+    def __init__(self, user: User):
+        choices = [('', 'None')]
+        choices.extend((spec.key, spec.name) for spec in shortcuts.all() if shortcuts.url(spec))
+        choices.append(('custom', 'Custom'))
+        available = {key for key, _ in choices}
+        icon_choices = {icon for icon, _ in SHORTCUT_ICON_CHOICES}
+        preferences = shortcut_preferences(user)
+        for preference in preferences.values():
+            if preference['choice'] not in available:
+                preference['choice'] = ShortcutPreferenceForm.unavailable_choice if shortcuts.get(preference['choice']) else ''
+            if 'icon' in preference and preference['icon'] not in icon_choices:
+                # Earlier preferences stored the typed class directly in the icon field.
+                preference['custom_icon'] = preference['icon']
+                preference['icon'] = 'custom'
+
+        super().__init__(data={'theme': user.get_setting('preferences.theme') or 'light', **preferences})
+        if not sm.can_manage('preferences.theme'):
+            del self['theme']
+        for slot in SHORTCUT_SLOTS:
+            if not sm.can_manage(f'preferences.{slot}'):
+                del self[slot]
+        for field in self.shortcut_fields:
+            field.choice.choices = choices
+            if preferences.get(field.name, {}).get('choice') == ShortcutPreferenceForm.unavailable_choice:
+                field.choice.choices = [*choices, (ShortcutPreferenceForm.unavailable_choice, 'Unavailable')]
+
+    @property
+    def shortcut_fields(self):
+        return [self[slot] for slot in SHORTCUT_SLOTS if slot in self]
 
 
 class NotificationSettingsForm(FlaskForm):
     security_alerts_email = BooleanField('Email')
     security_alerts_text = BooleanField('Text')
     submit = SubmitField('Save')
+
+    setting_fields = {
+        'security_alerts_email': 'notifications.security_alerts_via_email',
+        'security_alerts_text': 'notifications.security_alerts_via_text',
+    }
 
 
 class MassNotificationForm(FlaskForm):
@@ -223,18 +298,23 @@ class TestSMSForm(FlaskForm):
 def build_system_settings_form(settings_manager):
     fields = {}
     setting_field_map = {}
-    for setting in settings_manager.all(scope="system"):
-        field_name = setting.setting_field_name
-        options = dict(label=setting.key, description=setting.description)
-        fields[field_name] = (
-            BooleanField(**options) if isinstance(setting.default, bool)
-            else StringField(**options, validators=[Length(max=2048)])
-        )
-        setting_field_map[field_name] = setting.setting
+    setting_groups = {}
+    for group, settings in settings_manager.grouped(scope="system").items():
+        for setting in settings:
+            if not settings_manager.can_manage(setting.setting, scope="system"):
+                continue
+            field_name = setting.setting_field_name
+            options = dict(label=setting.key, description=setting.description)
+            fields[field_name] = (
+                BooleanField(**options) if isinstance(setting.default, bool)
+                else StringField(**options, validators=[Length(max=2048)])
+            )
+            setting_field_map[field_name] = setting.setting
+            setting_groups.setdefault(group, []).append(setting)
 
     DynamicSystemSettingsForm = type('DynamicSystemSettingsForm', (SystemSettingsForm,), fields)
     DynamicSystemSettingsForm.setting_field_map = setting_field_map
-    DynamicSystemSettingsForm.setting_groups = settings_manager.grouped(scope="system")
+    DynamicSystemSettingsForm.setting_groups = setting_groups
     return DynamicSystemSettingsForm
 
 

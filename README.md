@@ -76,6 +76,68 @@ through `storage_key`, so both their old bare names and new group-prefixed names
 access the same saved values. New settings normally omit `storage_key`.
 Environment and deployment settings remain in `config.py`.
 
+### Declaring speed dial shortcuts and actions
+
+Declare navigation shortcuts in a module's `shortcuts.py`:
+
+```python
+from app.extensions.flask_shortcuts import ShortcutSpec
+
+shortcuts = [
+    ShortcutSpec(
+        key="reports.monthly",
+        name="Monthly Report",
+        endpoint="reports.summary",
+        icon="bi-bar-chart",
+        values={"period": "monthly"},
+    ),
+]
+```
+
+In the module's `__init__.py`, call `register_many` as you would for permissions:
+
+```python
+from app import shortcuts as shortcut_manager
+from .shortcuts import shortcuts
+
+shortcut_manager.register_many(shortcuts)
+```
+
+Use stable, globally unique keys so saved preferences survive display name and route changes.
+Keys start with a lowercase letter and can contain lowercase letters, digits, dots,
+underscores, and hyphens. The registry builds links using Flask's
+`url_for(endpoint, **values)`. For a protected destination, set `permission` to the same
+key or group used by `require_permission` on the route, such as `users.update` or `users`.
+An optional `config_flag` names a Flask config key that must be enabled. Users can pick up
+to four shortcuts under **Account Settings → Application**. If access to a saved
+shortcut is lost, it is hidden from the dial and becomes available again when access returns.
+
+For a page-specific action, import the macro and override `speed_dial_actions` in a template
+that extends the base layout:
+
+```jinja
+{% extends 'base.html' %}
+{% from 'macros/speed-dial.html' import speed_dial_action %}
+
+{% block speed_dial_actions %}
+    {{ super() }}
+    {{ speed_dial_action('Print', 'bi-printer', 'window.print()') }}
+{% endblock %}
+```
+
+The third argument is a developer-defined JavaScript `onclick` handler. Use trusted template
+code for this argument. A page with an action displays the dial even if the user has no
+saved shortcuts.
+
+### Restricting settings by permission
+
+Set `permission="users.update"` or `permission="users"` on a `SettingSpec` to control
+who can see and change it in the web settings forms. The generated system form applies
+the check automatically. In a hand-written settings form, use `can_manage_setting(key)`
+in Jinja and `sm.can_manage(key)` in the POST handler, before writing the value.
+Trusted application code can still read and use the setting. Service API and CLI
+access follow their own permission and operator rules.
+
 ### Hidden settings and user permissions
 
 Set `hidden=True` on a `SettingSpec` to omit it from generated web management

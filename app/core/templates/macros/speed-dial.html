@@ -1,0 +1,5 @@
+{% macro speed_dial_action(name, icon, onclick) -%}
+    <button type="button" class="btn btn-lg btn-circle text-xl" aria-label="{{ name }}" title="{{ name }}" onclick="{{ onclick }}">
+        <i class="bi {{ icon }}" aria-hidden="true"></i>
+    </button>
+{%- endmacro %}

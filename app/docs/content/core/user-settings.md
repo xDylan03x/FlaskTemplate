@@ -35,6 +35,11 @@ _Note: You can not edit your email address once your account has been created._
 
 From this page you can edit your visual theme. This just changes how the application looks for you.
 
+Choose up to four shortcuts for the speed dial in the bottom-right corner. Pick an application
+shortcut or choose **Custom** and enter a site-relative path such as `/docs` or a full
+`https://` or `http://` URL. Choose a preset icon or select **Custom** in the icon menu
+and enter a Bootstrap Icons class such as `bi-airplane`. Choose **None** to clear a slot.
+
 ## Notifications Settings
 1. Once on the user settings page, click on the "Notifications" tab.
 2. Modify your notification settings.

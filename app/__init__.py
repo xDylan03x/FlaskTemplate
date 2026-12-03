@@ -16,6 +16,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from .commands import create_admin, update_users, update_app, doctor
 from .extensions.flask_permissions import PermissionManager
 from .extensions.flask_settings import SettingsManager
+from .extensions.flask_shortcuts import ShortcutManager
 from .extensions.flask_audit import AuditManager
 
 # Create global instances of extensions
@@ -28,6 +29,7 @@ qr = QRcode()
 compress = Compress()
 pm = PermissionManager()
 sm = SettingsManager()
+shortcuts = ShortcutManager()
 audit = AuditManager()
 event_scrubber = EventScrubber(
     denylist=DEFAULT_DENYLIST + ['raw_key', 'hashed_key', 'previous_hashed_key'],

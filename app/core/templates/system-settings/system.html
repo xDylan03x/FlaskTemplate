@@ -40,7 +40,9 @@
             {% endfor %}
         {% endif %}
 
-        {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% if form.setting_groups %}
+            {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% endif %}
     </form>
 
 {% endblock %}

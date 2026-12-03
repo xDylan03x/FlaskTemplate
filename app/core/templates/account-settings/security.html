@@ -4,7 +4,7 @@
     <form action="" method="post" x-data='{ "twoFactor": {{ form.two_factor_auth.data | tojson }} }'>
         {{ form.csrf_token }}
 
-        {% for field_name, definition in form.authentication_settings.items() %}
+        {% for field_name in visible_settings %}
             {% set field = form[field_name] %}
             <div class="{{ 'mt-4' if not loop.first else '' }}"{% if field_name == 'two_factor_alternative_logins' %} x-cloak x-show="twoFactor || {{ (locked_settings[field_name] and field.data) | tojson }}"{% endif %}>
                 {{ field(class="checkbox", id=field_name, disabled=locked_settings[field_name], **({'x-model': 'twoFactor'} if field_name == 'two_factor_auth' else {})) }}
@@ -24,7 +24,9 @@
             {% endif %}
         </div>
 
-        {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% if visible_settings %}
+            {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% endif %}
     </form>
 
     <div class="mt-8 border-t border-base-300 pt-6 flex flex-wrap gap-2">

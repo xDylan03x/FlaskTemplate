@@ -33,5 +33,26 @@
     </main>
 {% endif %}
 
+{% set dial_links = user_speed_dial_links() %}
+{% set dial_actions %}{% block speed_dial_actions %}{% endblock %}{% endset %}
+{% if dial_links or dial_actions | trim %}
+    <div class="fab print:hidden" role="group" aria-label="Speed dial"
+         x-data="{ expanded: false }" @focusin="expanded = true"
+         :class="{ 'fab-flower': $el.childElementCount <= 5 }"
+         @focusout="expanded = $el.contains($event.relatedTarget)"
+         @keydown.escape.prevent="$event.target.blur()">
+        <button type="button" tabindex="0" class="btn btn-lg btn-circle btn-accent text-2xl"
+                aria-label="Shortcuts and actions" :aria-expanded="expanded.toString()" onclick="this.focus()">
+            <i class="bi bi-three-dots" aria-hidden="true"></i>
+        </button>
+        {{ dial_actions }}
+        {% for link in dial_links %}
+            <a class="btn btn-lg btn-circle text-xl" href="{{ link.url }}" aria-label="{{ link.name }}" title="{{ link.name }}">
+                <i class="bi {{ link.icon }}" aria-hidden="true"></i>
+            </a>
+        {% endfor %}
+    </div>
+{% endif %}
+
 </body>
 </html>

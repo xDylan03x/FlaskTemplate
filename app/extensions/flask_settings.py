@@ -14,6 +14,7 @@ class SettingSpec:
     scope: Literal["user", "system"] = "user"
     storage_key: str | None = None  # Optional existing database key for compatibility
     hidden: bool = False  # Omit from generated web management forms
+    permission: str | None = None  # Permission key or group required to manage this setting in the web UI
     # When printed out, the setting will be shown as Key (Group) (i.e. Theme (Preferences))
 
     @property
@@ -62,6 +63,7 @@ class SettingsManager:
 
         app.add_template_global(self.user_setting, name="user_setting")
         app.add_template_global(self.system_setting, name="system_setting")
+        app.add_template_global(self.can_manage, name="can_manage_setting")
 
     def register_module(self, module: ModuleSpec, blueprint: Blueprint | None = None):
         if module.name in self._modules:
@@ -116,6 +118,12 @@ class SettingsManager:
             (setting for setting in self._registry[scope].values() if include_hidden or not setting.hidden),
             key=lambda p: (p.group.lower(), p.key.lower())
         )
+
+    def can_manage(self, setting: str, scope: str = "user") -> bool:
+        from .. import pm
+
+        spec = self.get(setting, scope=scope)
+        return spec is not None and (spec.permission is None or pm.can(spec.permission))
 
     def grouped(self, scope: str = "user", *, include_hidden: bool = False) -> dict[str, list[SettingSpec]]:
         groups = {}

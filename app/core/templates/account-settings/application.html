@@ -1,16 +1,73 @@
 {% extends 'account-settings/base.html' %}
 {% block settings_content %}
 
-    <form action="" method="post">
+    <form action="" method="post" class="w-full space-y-6 pb-12 lg:pb-0">
         {{ form.csrf_token }}
+        {% if form.csrf_token is defined %}
+            {% for error in form.csrf_token.errors %}
+                <p class="form-error">{{ error }}</p>
+            {% endfor %}
+        {% endif %}
 
-        <div>
-            {{ form.theme.label(class="label") }}
-            {{ form.theme(class="select mt-1 w-full", id="theme") }}
-        </div>
+        {% if 'theme' in form %}
+            <div>
+                {{ form.theme.label(class='label mb-1') }}
+                {{ preference_control(form.theme, 'select') }}
+            </div>
+        {% endif %}
 
-        {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% if form.shortcut_fields %}
+            <section aria-labelledby="speed-dial-settings">
+                <h4 id="speed-dial-settings" class="h6 mb-2">Speed Dial</h4>
+                <div class="border-t border-base-300">
+                    {% for shortcut in form.shortcut_fields %}
+                        <div class="py-3"
+                             x-data='{ destination: {{ shortcut.choice.data | tojson }}, icon: {{ shortcut.icon.data | tojson }} }'>
+                            <div class="space-y-3">
+                                <div class="flex flex-col gap-3 sm:flex-row">
+                                    <div class="min-w-0 flex-1">
+                                        {{ shortcut.choice.label(text=shortcut.label.text, class='label mb-1') }}
+                                        {{ preference_control(shortcut.choice, 'select', **{'x-model': 'destination'}) }}
+                                    </div>
+                                    <div class="min-w-0 flex-1" x-show="destination === 'custom'" x-cloak>
+                                        {{ shortcut.url.label(class='label mb-1') }}
+                                        {{ preference_control(shortcut.url, 'input', placeholder='/docs or https://example.com') }}
+                                    </div>
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2" x-show="destination === 'custom'" x-cloak>
+                                    <div>
+                                        {{ shortcut.icon.label(class='label mb-1') }}
+                                        {{ preference_control(shortcut.icon, 'select', **{'x-model': 'icon'}) }}
+                                    </div>
+                                    <div x-show="icon === 'custom'">
+                                        {{ shortcut.custom_icon.label(class='label mb-1') }}
+                                        {{ preference_control(shortcut.custom_icon, 'input', placeholder='bi-airplane') }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if 'theme' in form or form.shortcut_fields %}
+            {{ form.submit(class='btn btn-primary w-full') }}
+        {% endif %}
 
     </form>
 
 {% endblock %}
+
+{% macro preference_control(field, control_class) %}
+    <div class="min-w-0">
+        {% if field.errors %}
+            {{ field(class=control_class ~ ' w-full', aria_invalid='true', aria_describedby=field.id ~ '-errors', **kwargs) }}
+            <div id="{{ field.id }}-errors">
+                {% for error in field.errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+            </div>
+        {% else %}
+            {{ field(class=control_class ~ ' w-full', **kwargs) }}
+        {% endif %}
+    </div>
+{% endmacro %}

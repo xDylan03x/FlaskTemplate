@@ -18,11 +18,17 @@ from ..model_managers import LoginTokenManager
 from ..extensions.flask_permissions import require_permission
 from app import pm
 from ..models import NotificationCategory, User, APIKey
+from .speed_dial import speed_dial_links
 
 
 @core.app_context_processor
 def action_forms():
     return dict(action_form=ConfirmActionForm())
+
+
+@core.app_template_global()
+def user_speed_dial_links():
+    return speed_dial_links(current_user) if current_user.is_authenticated else []
 
 
 def _send_phone_verification(user):
@@ -85,7 +91,7 @@ def setup_account():
             current_user.refresh_uuid36()
             LoginTokenManager.invalidate_user_tokens(current_user.id)
             current_user.status = 'active'
-            if not current_user.can('authentication_policies.2fa_required'):
+            if sm.can_manage('security.two_factor_auth') and not current_user.can('authentication_policies.2fa_required'):
                 current_user.set_setting('security.two_factor_auth', form.two_factor_auth.data)
             db.session.commit()
         login_user(current_user._get_current_object())
@@ -181,15 +187,20 @@ def profile_settings():
 @core.route('/account-settings/application', methods=['GET', 'POST'])
 @login_required
 def application_settings():
-    form = ApplicationSettingsForm()
-    if form.validate_on_submit():
+    form = ApplicationSettingsForm(current_user)
+    if ('theme' in form or form.shortcut_fields) and form.validate_on_submit():
         with audit.track(current_user, actor=current_user, message="User updating application settings"):
-            current_user.set_setting('preferences.theme', form.theme.data)
-            session['theme'] = form.theme.data
+            if 'theme' in form:
+                current_user.set_setting('preferences.theme', form.theme.data)
+            for shortcut in form.shortcut_fields:
+                value = shortcut.form.setting_value()
+                if value is not None:
+                    current_user.set_setting(f'preferences.{shortcut.name}', value)
             db.session.commit()
+        if 'theme' in form:
+            session['theme'] = form.theme.data
         flash('Your application settings have been updated.', 'success')
         return redirect(url_for('core.application_settings'))
-    form.theme.data = current_user.get_setting('preferences.theme')
     return render_template('account-settings/application.html', title="Application Settings", tab='application', form=form)
 
 
@@ -207,16 +218,18 @@ def send_phone_number_verification():
 @login_required
 def notification_settings():
     form = NotificationSettingsForm()
-    if form.validate_on_submit():
+    editable_settings = {field: key for field, key in form.setting_fields.items() if sm.can_manage(key)}
+    if editable_settings and form.validate_on_submit():
         with audit.track(current_user, actor=current_user, message="User updating notification settings"):
-            current_user.set_setting('notifications.security_alerts_via_email', form.security_alerts_email.data)
-            current_user.set_setting('notifications.security_alerts_via_text', form.security_alerts_text.data)
+            for field, key in editable_settings.items():
+                current_user.set_setting(key, form[field].data)
             db.session.commit()
         flash('Your notification settings have been updated.', 'success')
         return redirect(url_for('core.notification_settings'))
-    form.security_alerts_email.data = current_user.get_setting('notifications.security_alerts_via_email')
-    form.security_alerts_text.data = current_user.get_setting('notifications.security_alerts_via_text')
-    return render_template('account-settings/notifications.html', title="Notification Settings", tab='notifications', form=form)
+    for field, key in editable_settings.items():
+        form[field].data = current_user.get_setting(key)
+    return render_template('account-settings/notifications.html', title="Notification Settings", tab='notifications',
+                           form=form, editable_settings=editable_settings)
 
 
 @core.route('/account-settings/notifications/all')
@@ -247,10 +260,14 @@ def mark_notification_read(uuid36):
 def security_settings():
     form = SecuritySettingsForm()
     locked_settings = {field_name: current_user.can(policy) for field_name, (_, policy) in form.authentication_settings.items()}
-    if form.validate_on_submit():
+    visible_settings = {field: key for field, (key, _) in form.authentication_settings.items() if sm.can_manage(key)}
+    if visible_settings and form.validate_on_submit():
         with audit.track(current_user, actor=current_user, message="User updating security settings"):
-            two_factor_enabled = locked_settings['two_factor_auth'] or form.two_factor_auth.data
-            for field_name, (setting, _) in form.authentication_settings.items():
+            two_factor_enabled = locked_settings['two_factor_auth'] or (
+                form.two_factor_auth.data if 'two_factor_auth' in visible_settings
+                else current_user.get_setting('security.two_factor_auth')
+            )
+            for field_name, setting in visible_settings.items():
                 if locked_settings[field_name]:
                     continue
                 # Preserve the alternative-login preference while its control is hidden.
@@ -262,7 +279,8 @@ def security_settings():
         return redirect(url_for('core.security_settings'))
     for field_name, (setting, _) in form.authentication_settings.items():
         form[field_name].data = bool(locked_settings[field_name] or current_user.get_setting(setting))
-    return render_template('account-settings/security.html', title="Security Settings", tab='security', form=form, locked_settings=locked_settings)
+    return render_template('account-settings/security.html', title="Security Settings", tab='security',
+                           form=form, locked_settings=locked_settings, visible_settings=visible_settings)
 
 
 @core.route('/account-settings/security/change-password', methods=['GET', 'POST'])
@@ -642,7 +660,7 @@ def delete_group(uuid36):
 @require_permission('system.update')
 def system_settings():
     form = build_system_settings_form(sm)()
-    if form.validate_on_submit():
+    if form.setting_field_map and form.validate_on_submit():
         for field_name, key in form.setting_field_map.items():
             sm.set_system_setting(key, form[field_name].data)
         audit.log("User updated system settings: " + ", ".join(form.setting_field_map.values()), actor=current_user)

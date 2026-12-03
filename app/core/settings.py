@@ -1,5 +1,7 @@
 from ..extensions.flask_settings import SettingSpec
 
+SHORTCUT_SLOTS = ('shortcut_1', 'shortcut_2', 'shortcut_3', 'shortcut_4')
+
 settings = [
     SettingSpec(key="Two Factor Auth", group="Security", description="Enable two factor authentication", default=False),
     SettingSpec(key="Unknown Device Requires 2FA", group="Security", description="Require two-factor authentication on untrusted devices", default=False),
@@ -8,6 +10,8 @@ settings = [
     SettingSpec(key="Security Alerts via Email", group="Notifications", description="Receive security alerts via email", default=True),
     SettingSpec(key="Security Alerts via Text", group="Notifications", description="Receive security alerts via text", default=False),
     SettingSpec(key="Theme", group="Preferences", description="Appearance of the application", default="light"),
+    *(SettingSpec(key=f"Shortcut {number}", group="Preferences", description=f"Speed dial shortcut {number}")
+      for number in range(1, len(SHORTCUT_SLOTS) + 1)),
     SettingSpec(key="Name", group="Application", description="Application name shown in pages and messages.", default="Unnamed App", scope="system"),
     SettingSpec(key="Abbreviation", group="Application", description="Short application name shown in page titles.", default="UA", scope="system"),
     SettingSpec(key="Default Theme", group="Application", description="Default appearance when a user has not chosen a theme.", default="light", scope="system"),

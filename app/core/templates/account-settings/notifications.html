@@ -1,7 +1,7 @@
 {% extends 'account-settings/base.html' %}
 {% block settings_content %}
 
-    {% if not current_user.phone_number %}
+    {% if 'security_alerts_text' in editable_settings and not current_user.phone_number %}
         <div role="status" class="alert alert-horizontal bg-base-200 border border-base-300 text-sm text-base-content/70 shadow-none mb-4">
             <i class="bi bi-info-circle inline-flex items-center justify-center leading-none text-xl size-5 shrink-0 text-base-content/60" aria-hidden="true"></i>
             <p>Text notifications won't work without a phone number. <a class="link link-hover font-medium" href="{{ url_for('core.profile_settings') }}">Add one in your profile</a>.</p>
@@ -11,13 +11,15 @@
     <form action="" method="post">
         {{ form.csrf_token }}
 
+        {% if editable_settings %}
         <div class="table-container">
             <table class="table table-auto w-full">
                 <thead>
                 <tr>
                     <th scope="col"><span class="sr-only">Notification</span></th>
-                    <th scope="col" class="text-center">Email</th>
-                    <th scope="col" class="text-center">Text</th>
+                    {% for field in editable_settings %}
+                        <th scope="col" class="text-center">{{ form[field].label.text }}</th>
+                    {% endfor %}
                 </tr>
                 </thead>
                 <tbody>
@@ -26,20 +28,22 @@
                         <p class="text-sm font-medium text-base-content">Security Alerts</p>
                         <p class="form-help">Changes such as password resets, phone number updates, new device logins, etc.</p>
                     </td>
-                    <td class="text-center">
-                        {{ form.security_alerts_email(class="toggle", id="security_alerts_email", type="checkbox") }}
-                    </td>
-                    <td class="text-center">
-                        {{ form.security_alerts_text(class="toggle", id="security_alerts_text", type="checkbox") }}
-                    </td>
+                    {% for field in editable_settings %}
+                        <td class="text-center">
+                            {{ form[field](class="toggle", aria_label=form[field].label.text) }}
+                        </td>
+                    {% endfor %}
                 </tr>
                 </tbody>
             </table>
         </div>
+        {% endif %}
 
         <p class="support mt-4">Looking for past notifications? <a class="link" href="{{ url_for('core.all_notifications') }}">View All Notifications</a></p>
 
-        {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% if editable_settings %}
+            {{ form.submit(class='btn btn-primary mt-8 w-full') }}
+        {% endif %}
 
     </form>
 

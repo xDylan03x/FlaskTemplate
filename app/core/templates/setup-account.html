@@ -28,6 +28,7 @@
                     <p class="form-error">{{ error }}</p>
                 {% endfor %}
 
+                {% if can_manage_setting('security.two_factor_auth') %}
                 <div class="mt-4">
                     <div class="flex items-center gap-2">
                         {{ form.two_factor_auth(class="checkbox checkbox-sm", id="two_factor_auth", type="checkbox", disabled=current_user.can('authentication_policies.2fa_required')) }}
@@ -39,6 +40,7 @@
                         <p class="form-help">Require another form of authentication for password logins, and alternative login methods when covered by your authentication policies.</p>
                     {% endif %}
                 </div>
+                {% endif %}
 
                 {{ form.submit(class='btn btn-primary mt-6 w-full') }}
 
