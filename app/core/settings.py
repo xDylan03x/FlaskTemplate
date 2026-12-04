@@ -14,6 +14,8 @@ settings = [
       for number in range(1, len(SHORTCUT_SLOTS) + 1)),
     SettingSpec(key="Name", group="Application", description="Application name shown in pages and messages.", default="Unnamed App", scope="system"),
     SettingSpec(key="Abbreviation", group="Application", description="Short application name shown in page titles.", default="UA", scope="system"),
+    SettingSpec(key="Show App Name in Header", group="Application", description="Display the application name in the header.", default=True, scope="system"),
+    SettingSpec(key="Show Logo In Header", group="Application", description="Display the logo from the static logo directory when available.", default=False, scope="system"),
     SettingSpec(key="Default Theme", group="Application", description="Default appearance when a user has not chosen a theme.", default="light", scope="system"),
     SettingSpec(key="Admin Email", group="Application", description="Contact address shown in documentation and used for feedback.", default="", scope="system"),
     SettingSpec(key="Enable Feedback", group="Application", description="Allow users to submit feedback.", default=True, scope="system", storage_key="application.enable_bug_reports"),

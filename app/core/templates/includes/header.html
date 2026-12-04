@@ -11,7 +11,7 @@
 {% endset %}
 <div class="relative z-30 bg-neutral shadow text-neutral-content print:hidden">
     <div class="navbar max-w-6xl px-6 mx-auto">
-        <div class="navbar-start">
+        <div class="navbar-start max-lg:min-w-0 max-lg:flex-1">
             <div class="dropdown">
                 <div tabindex="0" role="button" aria-label="Open menu" class="btn btn-sm btn-ghost text-neutral-content me-4 lg:hidden">
                     <i class="bi bi-list inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
@@ -20,14 +20,26 @@
                     {{ center_menu_items|safe }}
                 </ul>
             </div>
-            <a href="/" class="text-xl font-medium">{{ app_name }}</a>
+            {% set show_app_name = system_setting('application.show_app_name_in_header') %}
+            {% set show_logo = header_logo and system_setting('application.show_logo_in_header') %}
+            {% if show_app_name or show_logo %}
+                <a href="{{ url_for('core.index') }}" class="inline-flex min-w-0 items-center gap-2 text-xl font-medium">
+                    {% if show_logo %}
+                        <img src="{{ url_for('static', filename=header_logo) }}" alt="{{ '' if show_app_name else app_name }}"
+                             class="m-1 h-auto max-h-10 w-auto max-w-none shrink-0">
+                    {% endif %}
+                    {% if show_app_name %}
+                        <span class="truncate">{{ app_name }}</span>
+                    {% endif %}
+                </a>
+            {% endif %}
         </div>
         <div class="navbar-center hidden lg:flex">
             <ul class="menu menu-horizontal gap-0.5 px-1">
                 {{ center_menu_items|safe }}
             </ul>
         </div>
-        <div class="navbar-end gap-2">
+        <div class="navbar-end gap-2 max-lg:w-auto max-lg:shrink-0">
             {% if current_user.is_authenticated %}
 
                 {% set administration_endpoint = none %}

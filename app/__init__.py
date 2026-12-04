@@ -1,5 +1,6 @@
 import inspect
 import logging
+from pathlib import Path
 from twilio.rest import Client
 from sendgrid import SendGridAPIClient
 from flask_qrcode import QRcode
@@ -94,6 +95,24 @@ def create_app(cfg: Config = Config) -> Flask:
     @app.context_processor
     def site_theme():
         return dict(site_theme=sm.system_setting("application.default_theme"))
+
+    @app.context_processor
+    def branding_assets():
+        if not app.has_static_folder:
+            return {}
+        logo_directory = Path(app.static_folder) / "logo"
+
+        def find_asset(name, extensions):
+            for extension in extensions:
+                filename = f"{name}.{extension}"
+                if (logo_directory / filename).is_file():
+                    return f"logo/{filename}"
+            return None
+
+        return dict(
+            header_logo=find_asset("logo", ("svg", "png", "webp", "jpg", "jpeg")),
+            favicon=find_asset("favicon", ("ico", "png", "svg")),
+        )
 
     # Register CLI commands
     app.cli.add_command(create_admin)

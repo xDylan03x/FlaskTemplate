@@ -478,6 +478,21 @@ Settings page: `application.name`, `application.abbreviation`,
 receives feedback and appears as the contact address in documentation; it is
 independent of the account email entered at the `create_admin` prompts.
 
+In **System Settings → Application**, use **Show App Name in Header** and
+**Show Logo In Header** to control each item independently.
+Place your branding files in [`app/core/static/logo/`](app/core/static/logo/).
+The app checks filenames in the order listed and uses the first match.
+
+- Header logo — `logo.svg`, `logo.png`, `logo.webp`, `logo.jpg`, `logo.jpeg`
+- Browser favicon — `favicon.ico`, `favicon.png`, `favicon.svg`
+
+The header scales large logos down to fit the navbar height while preserving
+their aspect ratio. Choose a logo width that fits alongside your navigation.
+
+The favicon loads independently of the header settings. A missing asset is
+omitted, so a logo-only header needs a logo file.
+You'll probably want to leave the app name setting enabled unless your logo includes it.
+
 For an existing installation, run `flask --app app update_app` with your old
 environment values still present. Missing rows are initialized from `APP_NAME`,
 `APP_ABBR`, `SITE_THEME`, and `ADMIN_EMAIL`; existing database values are preserved.
