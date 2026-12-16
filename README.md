@@ -192,7 +192,7 @@ remain visible by default; no database migration is required.
    flask --app app create_admin
    ```
 
-   The application loads `.env` automatically. `update_app` initializes system settings, including application identity and self-service registration. `create_admin` prompts for the initial administrator's name and email and grants user-management permissions. It generates a secure random 16-character password and prints it to the terminal after saving the account; save this password for your first login. It does not update an account that already exists or change the application contact email. To synchronize defaults on existing users after adding registered settings or permissions, run `flask --app app update_users`.
+   The application loads `.env` automatically. `update_app` initializes system settings, including application identity and self-service registration. `create_admin` prompts for the initial administrator's name and email and grants every registered user capability, including permission to manage authentication policies. The authentication policies themselves use their defaults. The command generates a secure random 16-character password and prints it to the terminal after saving the account. Save this password for your first login. It does not update an account that already exists or change the application contact email. To synchronize defaults on existing users after adding registered settings or permissions, run `flask --app app update_users`.
 
 4. Build the frontend assets:
 

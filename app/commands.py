@@ -241,7 +241,7 @@ def _run_doctor_checks(timeout: float) -> list[DoctorCheck]:
 @with_appcontext
 def create_admin():
     """Creates the admin user with a generated password."""
-    from . import db, audit
+    from . import db, audit, pm
     from .model_managers import UserManager
     from .models import User
 
@@ -261,12 +261,9 @@ def create_admin():
     password = secrets.token_urlsafe(12)
     user = UserManager.create_user(email=email, name=name, email_verified=True)
     user.set_password(password)
-    user.set_permission('api_keys.manage', True)
-    user.set_permission('users.create', True)
-    user.set_permission('users.update', True)
-    user.set_permission('users.delete', True)
-    user.set_permission('users.update_permissions', True)
-    user.set_permission('users.update_authentication_policies', True)
+    for permission in pm.all(scope='user', include_hidden=True):
+        if not permission.is_authentication_policy:
+            user.set_permission(permission.permission, True)
     user.set_setting('security.two_factor_auth', True)  # Disable this if you do not have a way to send emails
     user.set_setting('security.password_breach_check', False)
     user.set_setting('notifications.security_alerts_via_email', True)
