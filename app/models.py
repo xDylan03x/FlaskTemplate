@@ -295,7 +295,10 @@ class LoginToken(db.Model):
         """
         if self.used:
             return False
-        if datetime.now(tz=timezone.utc) > self.expiration:
+        expiration = self.expiration
+        if expiration.tzinfo is None:
+            expiration = expiration.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) > expiration:
             return False
         hashed_token = hashlib.sha1(raw_token.encode('utf-8')).hexdigest()
         if hashed_token != self.hashed_token:

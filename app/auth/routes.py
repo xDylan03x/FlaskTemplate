@@ -1,5 +1,7 @@
 from urllib.parse import urlencode
 import requests
+from python_http_client.exceptions import HTTPError as SendGridHTTPError
+from twilio.base.exceptions import TwilioRestException
 from app.auth.helper import get_ip_from_request, twilio_verify_send, twilio_verify_check, hibp_password_check, get_oauth_providers
 from app.models import NotificationCategory, UserDevice
 from app.model_managers import UserManager, LoginTokenManager, LoginRecordManager, UserDeviceManager, \
@@ -277,31 +279,42 @@ def magic_link(raw_token: str = None):
 
     # Send the login link when submitting
     if form.validate_on_submit():
+        method = form.method.data
         new_token_obj, new_token = LoginTokenManager.create_login_token_from_existing(login_token)
         new_token_obj.immediate_login = True
-        new_token_obj.magic_link_channel = form.method.data.lower()
+        new_token_obj.magic_link_channel = method.lower()
         db.session.commit()
         login_url = url_for('auth.login_with_token', raw_token=new_token, _external=True)
-        if form.method.data == 'Email':
-            # Make sure the user's email is verified
-            if not user.email_verified:
-                flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
-                return redirect(url_for('auth.login'))
-            message = f'Click the following link to log in to your account: {login_url}<br><br>If you did not request this link, please ignore this email.'
-            send_email(subject=f'Your {sm.system_setting("application.name")} Login Link', body=message, recipient=user.email)
-            audit.log("Email login link requested", target=user, actor="Anonymous")
-            flash('A login link has been sent to your email.', 'info')
-            return redirect(url_for('auth.login'))
-        if form.method.data == 'Text':
-            # Make sure the user's phone number is verified
-            if not user.phone_number_verified:
-                flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
-                return redirect(url_for('auth.login'))
-            message = f'Click the following link to log in to your {sm.system_setting("application.name")} account: {login_url}\n\nIf you did not request this link, please ignore this text.'
-            send_sms(body=message, recipient=user.phone_number)
-            audit.log("Text login link requested", target=user, actor="Anonymous")
-            flash('A login link has been sent to your phone via text.', 'info')
-            return redirect(url_for('auth.login'))
+        app_name = sm.system_setting('application.name')
+        try:
+            if method == 'Email':
+                message = (
+                    f'Click the following link to log in to your account:\n{login_url}\n\n'
+                    'If you did not request this link, please ignore this email.'
+                )
+                send_email(subject=f'Your {app_name} Login Link', body=message,
+                           recipient=user.email, raise_errors=True)
+                destination = 'email'
+            else:
+                message = (
+                    f'Click the following link to log in to your {app_name} account: {login_url}\n\n'
+                    'If you did not request this link, please ignore this text.'
+                )
+                send_sms(body=message, recipient=user.phone_number)
+                destination = 'phone via text'
+        except (SendGridHTTPError, TwilioRestException, OSError) as exception:
+            LoginTokenManager.invalidate_login_token(new_token_obj)
+            current_app.logger.warning(
+                'Magic link delivery failed via %s (%s, HTTP %s, code %s)',
+                method, type(exception).__name__,
+                getattr(exception, 'status_code', None) or getattr(exception, 'status', None),
+                getattr(exception, 'code', None),
+            )
+            flash('Unable to send the login link. Please try again or contact an administrator.', 'error')
+            return redirect(url_for('auth.magic_link', raw_token=raw_token))
+        audit.log(f'{method} login link requested', target=user, actor='Anonymous')
+        flash(f'A login link has been sent to your {destination}.', 'info')
+        return redirect(url_for('auth.login'))
 
     return render_template('magic_link_select_method.html', title='Login with Magic Link', form=form)
 
@@ -474,23 +487,22 @@ def two_factor_auth(raw_token: str):
         form.method.choices = methods
 
         if form.validate_on_submit():
-            # If the user chose email verification
-            if form.method.data == 'Email' and user.email_verified:
-                twilio_verify_send(to=user.email, channel='email')
-            # If the user chose SMS or call verification
-            elif form.method.data in ['Text', 'Call'] and user.phone_number_verified:
-                # If the user chose SMS verification
-                if form.method.data == 'Text':
-                    twilio_verify_send(to=user.phone_number, channel='sms')
-                # If the user chose call verification
-                elif form.method.data == 'Call':
-                    twilio_verify_send(to=user.phone_number, channel='call')
-            elif form.method.data == 'Authenticator App' and user.totp_verified:
-                pass  # No need to send anything for authenticator apps
-            else:
-                flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
-                return redirect(url_for('auth.login'))
-            return redirect(url_for('auth.two_factor_auth', raw_token=raw_token, code_sent=True, verification_method=form.method.data.lower().replace(' ', '_')))
+            method = form.method.data
+            channel = {'Email': 'email', 'Text': 'sms', 'Call': 'call'}.get(method)
+            if channel:
+                recipient = user.email if channel == 'email' else user.phone_number
+                try:
+                    twilio_verify_send(to=recipient, channel=channel)
+                except (TwilioRestException, OSError) as exception:
+                    current_app.logger.warning(
+                        'Twilio Verify delivery failed via %s (%s, HTTP %s, code %s)',
+                        channel, type(exception).__name__,
+                        getattr(exception, 'status', None), getattr(exception, 'code', None),
+                    )
+                    flash('Unable to send the verification code. Please try again or contact an administrator.', 'error')
+                    return redirect(url_for('auth.two_factor_auth', raw_token=raw_token))
+            return redirect(url_for('auth.two_factor_auth', raw_token=raw_token, code_sent=True,
+                                    verification_method=method.lower().replace(' ', '_')))
         return render_template('2fa_select_method.html', title='Two-Factor Authentication', form=form)
 
     # If a code has been sent, show the appropriate form

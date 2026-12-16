@@ -680,7 +680,14 @@ Run `flask --app app doctor` after configuring the database and providers. It ch
 
 Common setup failures:
 
-- **Email 2FA fails:** Check the Verify Service's email integration and its separate code template, not only the app's SendGrid credentials.
+- **Email 2FA fails:** In Twilio Console, open the Verify Service matching
+  `TWILIO_SERVICE_SID` and check that its **Email** tab has the SendGrid integration
+  selected. Verify uses the sender, API key, and active code template configured in
+  that integration. The Flask server log records Twilio's numeric error code for
+  rejected requests. Look up the code in the [Verify error codes](https://www.twilio.com/docs/verify/api/error-codes).
+- **A magic-link email fails to send:** Check the app's `FROM_EMAIL`,
+  `SENDGRID_API_KEY`, and `SENDGRID_EMAIL_TEMPLATE_ID`. These settings control
+  email sent directly by the app, including magic links.
 - **Welcome emails are missing:** Confirm the sender is verified, the app template version is active, and the API key can send mail.
 - **Google reports a redirect mismatch:** Compare the full callback URL, including scheme, host, port, and path, with the OAuth client's registered URLs.
 - **Uploads fail in the browser:** Check CORS origins, bucket permissions, endpoint, and the signing region. A successful bucket check alone does not prove a browser upload can complete.
