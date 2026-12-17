@@ -76,7 +76,8 @@ class Config:
         # Twilio configuration - to use another provider, modify accordingly and
         # update the core/helper.py files and auth/helper.py files
         self.TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", None)
-        self.TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", None)
+        self.TWILIO_API_KEY_SID = os.environ.get("TWILIO_API_KEY_SID", None)
+        self.TWILIO_API_KEY_SECRET = os.environ.get("TWILIO_API_KEY_SECRET", None)
         self.TWILIO_SERVICE_SID = os.environ.get("TWILIO_SERVICE_SID", None)
         self.FROM_PHONE_NUMBER = os.environ.get("FROM_PHONE_NUMBER", None)
 
@@ -95,7 +96,8 @@ class Config:
             logging.warning("The admin panel contains sensitive information and should be disabled in production.")
         if self.SECRET_KEY == "dev_secret":
             logging.warning("Using default secret key. This is insecure and should be changed in production.")
-        if not self.TWILIO_ACCOUNT_SID or not self.TWILIO_AUTH_TOKEN or not self.TWILIO_SERVICE_SID or not self.FROM_PHONE_NUMBER:
+        if (not self.TWILIO_ACCOUNT_SID or not self.TWILIO_API_KEY_SID or not self.TWILIO_API_KEY_SECRET
+                or not self.TWILIO_SERVICE_SID or not self.FROM_PHONE_NUMBER):
             logging.fatal("Twilio configuration is incomplete.")
         if not self.FROM_EMAIL or not self.SENDGRID_API_KEY or not self.SENDGRID_EMAIL_TEMPLATE_ID:
             logging.fatal("Sendgrid configuration is incomplete.")

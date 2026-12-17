@@ -13,7 +13,7 @@ from .forms import ChangePasswordForm, ProfileSettingsForm, NotificationSettings
 import phonenumbers
 from app.model_managers import UserManager, UserDeviceManager, FileManager, NotificationManager, SystemManager, APIKeyManager
 from .helper import send_sms, parse_user_agent, get_routes, get_blueprints, get_extensions, get_update_status, \
-    get_platform_info, is_safe_read_query, modify_query, send_email, normalize_external_url, get_messaging_error, logout_session
+    get_platform_info, is_safe_read_query, modify_query, send_email, normalize_external_url, logout_session
 from ..model_managers import LoginTokenManager
 from ..extensions.flask_permissions import require_permission
 from app import pm
@@ -684,40 +684,30 @@ def admin():
         abort(400)
 
     if email_form.submit.data and email_form.validate_on_submit():
-        error = 'SendGrid did not return a message ID. Check the SendGrid email activity for delivery details.'
         try:
-            missing = [key for key in ('SENDGRID_API_KEY', 'SENDGRID_EMAIL_TEMPLATE_ID', 'FROM_EMAIL') if not current_app.config.get(key)]
-            if missing:
-                raise ValueError('Missing configuration: ' + ', '.join(missing))
             message_id = send_email(subject=email_form.subject.data, body=email_form.message.data, recipient=email_form.email.data, raise_errors=True)
         except Exception as exception:
-            error = get_messaging_error(exception)
+            current_app.logger.warning('Admin test email failed (%s)', type(exception).__name__)
             message_id = None
         if message_id:
             audit.log("User sent admin test email", actor=current_user)
             flash('Test email submitted for delivery.', 'success')
             return redirect(url_for('core.admin'))
         audit.log("Admin test email failed", actor=current_user)
-        current_app.logger.warning('Admin test email failed: %s', error)
-        flash(f'Unable to send test email. {error}', 'error')
+        flash('Unable to send test email.', 'error')
 
     elif sms_form.submit.data and sms_form.validate_on_submit():
-        error = 'Twilio did not return a message ID. Check the Twilio messaging logs for delivery details.'
         try:
-            missing = [key for key in ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'FROM_PHONE_NUMBER') if not current_app.config.get(key)]
-            if missing:
-                raise ValueError('Missing configuration: ' + ', '.join(missing))
             message_id = send_sms(body=sms_form.body.data, recipient=sms_form.phone_number.data)
         except Exception as exception:
-            error = get_messaging_error(exception)
+            current_app.logger.warning('Admin test SMS failed (%s)', type(exception).__name__)
             message_id = None
         if message_id:
             audit.log("User sent admin test sms", actor=current_user)
             flash('Test sms submitted for delivery.', 'success')
             return redirect(url_for('core.admin'))
         audit.log("Admin test sms failed", actor=current_user)
-        current_app.logger.warning('Admin test sms failed: %s', error)
-        flash(f'Unable to send test sms. {error}', 'error')
+        flash('Unable to send test SMS.', 'error')
 
     if request.method == 'GET':
         email_form.email.data = current_user.email
@@ -725,7 +715,9 @@ def admin():
     audit.log("User accessed admin page", actor=current_user)
     num_users = db.session.query(User).count()
     platform = get_platform_info()
-    config = current_app.config
+    config = current_app.config.copy()
+    if config.get('TWILIO_API_KEY_SECRET'):
+        config['TWILIO_API_KEY_SECRET'] = '[Filtered]'
     routes = get_routes()
     blueprints = get_blueprints()
     extensions = get_extensions()
