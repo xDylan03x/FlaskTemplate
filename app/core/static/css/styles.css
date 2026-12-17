@@ -74,6 +74,11 @@
 }
 
 @layer utilities {
+    .menu-dropdown-toggle[popovertarget]:has(+ [popover]:popover-open)::after {
+        rotate: 45deg;
+        translate: 0 1px;
+    }
+
     .table-container {
         @apply overflow-x-auto rounded-box border border-base-300 bg-base-100;
     }
