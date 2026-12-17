@@ -1,25 +1,26 @@
-{% set center_menu_items %}
+{% macro center_menu_items(menu_id) %}
 <li><a href="/">Links go Here</a></li>
 <li>
-    <details>
-        <summary>Dropdown</summary>
-        <ul class="p-2 bg-base-200 text-base-content w-40 z-1">
-            <li><a href="/">Dropdown Item</a></li>
-        </ul>
-    </details>
+    <button type="button" popovertarget="{{ menu_id }}" style="anchor-name: --{{ menu_id }}" class="menu-dropdown-toggle">
+        Dropdown
+    </button>
+    <ul id="{{ menu_id }}" popover style="position-anchor: --{{ menu_id }}"
+        class="dropdown menu ms-0 mt-2 w-40 rounded-box bg-base-200 p-2 text-base-content shadow before:hidden">
+        <li><a href="/">Dropdown Item</a></li>
+    </ul>
 </li>
-{% endset %}
+{% endmacro %}
 <div class="relative z-30 bg-neutral shadow text-neutral-content print:hidden">
     <div class="navbar max-w-6xl px-6 mx-auto">
         <div class="navbar-start max-lg:min-w-0 max-lg:flex-1">
-            <div class="dropdown">
-                <div tabindex="0" role="button" aria-label="Open menu" class="btn btn-sm btn-ghost text-neutral-content me-4 lg:hidden">
-                    <i class="bi bi-list inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
-                </div>
-                <ul tabindex="-1" class="menu gap-0.5 dropdown-content bg-base-200 text-base-content rounded-box z-1 mt-2 w-max shadow">
-                    {{ center_menu_items|safe }}
-                </ul>
-            </div>
+            <button type="button" popovertarget="header-mobile-menu" style="anchor-name: --header-mobile-menu"
+                    aria-label="Open menu" class="btn btn-sm btn-ghost text-neutral-content me-4 lg:hidden">
+                <i class="bi bi-list inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
+            </button>
+            <ul id="header-mobile-menu" popover style="position-anchor: --header-mobile-menu"
+                class="dropdown menu gap-0.5 bg-base-200 text-base-content rounded-box mt-2 w-max shadow lg:hidden">
+                {{ center_menu_items('header-mobile-dropdown') }}
+            </ul>
             {% set show_app_name = system_setting('application.show_app_name_in_header') %}
             {% set show_logo = header_logo and system_setting('application.show_logo_in_header') %}
             {% if show_app_name or show_logo %}
@@ -36,7 +37,7 @@
         </div>
         <div class="navbar-center hidden lg:flex">
             <ul class="menu menu-horizontal gap-0.5 px-1">
-                {{ center_menu_items|safe }}
+                {{ center_menu_items('header-desktop-dropdown') }}
             </ul>
         </div>
         <div class="navbar-end gap-2 max-lg:w-auto max-lg:shrink-0">
@@ -60,15 +61,17 @@
                     </a>
                 {% endif %}
 
-                <div x-data="notificationMenu()" x-init="fetchNotifications()" class="dropdown dropdown-end">
-                    <div tabindex="0" role="button" aria-label="Notifications" class="btn btn-sm btn-ghost btn-circle text-neutral-content me-1">
-                        <div class="indicator">
+                <div x-data="notificationMenu()" x-init="fetchNotifications()">
+                    <button type="button" popovertarget="header-notifications" style="anchor-name: --header-notifications"
+                            aria-label="Notifications" class="btn btn-sm btn-ghost btn-circle text-neutral-content me-1">
+                        <span class="indicator">
                             <i class="bi bi-bell inline-flex items-center justify-center leading-none text-xl size-5" aria-hidden="true"></i>
                             <span class="badge badge-xs badge-error indicator-item rounded-full" x-show="unreadCount > 0" x-text="unreadCount" x-cloak></span>
-                        </div>
-                    </div>
+                        </span>
+                    </button>
 
-                    <div x-ref="notificationDropdown" tabindex="0" class="dropdown-content menu bg-base-300 text-base-content rounded-box z-1 mt-2 p-0 shadow-xl w-72 sm:w-96 max-w-96 h-auto max-h-128 flex-nowrap overflow-y-auto">
+                    <div id="header-notifications" popover style="position-anchor: --header-notifications"
+                         class="dropdown dropdown-end menu bg-base-300 text-base-content rounded-box mt-2 p-0 shadow-xl w-72 sm:w-96 max-w-[calc(100vw-5rem)] h-auto max-h-128 flex-nowrap overflow-y-auto">
                         <div class="flex flex-row justify-between items-center px-4 py-2 sticky top-0 z-20 rounded-t-box bg-base-300">
                             <span class="h6 text-base-content">Notifications</span>
                             <span x-show="loading" class="loading loading-spinner loading-xs" x-cloak></span>
@@ -80,12 +83,12 @@
                             </div>
 
                             <template x-for="notif in notifications" :key="notif.id">
-                                <div @click.stop class="relative flex flex-col items-start p-4 hover:bg-base-100/40 transition-colors duration-150 gap-1.5 w-full group">
+                                <div class="relative flex flex-col items-start p-4 hover:bg-base-100/40 transition-colors duration-150 gap-1.5 w-full group">
 
                                     <div class="flex justify-between w-full items-center gap-3">
                                         <div class="font-semibold text-sm text-base-content leading-snug" x-text="notif.title"></div>
 
-                                        <button type="button" @mousedown.prevent.stop @click.prevent.stop="markAsRead(notif.id)" class="btn btn-sm btn-ghost btn-circle text-base-content/60 shrink-0 z-10" title="Mark as read">
+                                        <button type="button" @click="markAsRead(notif.id)" class="btn btn-sm btn-ghost btn-circle text-base-content/60 shrink-0 z-10" title="Mark as read">
                                             <i class="bi bi-check2 inline-flex items-center justify-center leading-none text-base size-4" aria-hidden="true"></i>
                                         </button>
                                     </div>
@@ -116,11 +119,13 @@
                     </div>
                 </div>
 
-                <div class="dropdown dropdown-end">
-                    <div tabindex="0" role="button" class="btn btn-sm btn-ghost btn-circle avatar bg-base-200 text-base-content">
+                <div>
+                    <button type="button" popovertarget="header-account-menu" style="anchor-name: --header-account-menu"
+                            aria-label="Account menu" class="btn btn-sm btn-ghost btn-circle avatar bg-base-200 text-base-content">
                         <img alt="{{ current_user.name }} Icon" src="{{ current_user.profile_picture_url }}" class="rounded-full" />
-                    </div>
-                    <div tabindex="-1" class="dropdown-content bg-base-200 text-base-content rounded-box z-1 mt-2 w-max shadow">
+                    </button>
+                    <div id="header-account-menu" popover style="position-anchor: --header-account-menu"
+                         class="dropdown dropdown-end bg-base-200 text-base-content rounded-box mt-2 w-max shadow">
                         <div class="bg-base-300 p-4 rounded-t-box">
                             <p class="text-sm">Signed in as<br>
                                 <span class="text-base">{{ current_user.email }}</span>
