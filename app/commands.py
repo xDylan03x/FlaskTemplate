@@ -6,6 +6,7 @@ import click
 from email_validator import validate_email, EmailNotValidError
 from flask import current_app
 from flask.cli import with_appcontext
+from .twilio import create_twilio_client
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,8 @@ def _check_twilio(timeout: float) -> DoctorCheck:
     name = "Twilio"
     required_keys = (
         "TWILIO_ACCOUNT_SID",
-        "TWILIO_AUTH_TOKEN",
+        "TWILIO_API_KEY_SID",
+        "TWILIO_API_KEY_SECRET",
         "TWILIO_SERVICE_SID",
         "FROM_PHONE_NUMBER",
     )
@@ -66,31 +68,19 @@ def _check_twilio(timeout: float) -> DoctorCheck:
 
     try:
         from twilio.http.http_client import TwilioHttpClient
-        from twilio.rest import Client
 
-        client = Client(
-            current_app.config["TWILIO_ACCOUNT_SID"],
-            current_app.config["TWILIO_AUTH_TOKEN"],
+        client = create_twilio_client(
+            current_app.config,
             http_client=TwilioHttpClient(timeout=timeout, max_retries=0),
         )
-        account = client.api.accounts(
-            current_app.config["TWILIO_ACCOUNT_SID"]
-        ).fetch()
+        service = client.verify.v2.services(current_app.config["TWILIO_SERVICE_SID"]).fetch()
+        if service.account_sid != current_app.config["TWILIO_ACCOUNT_SID"]:
+            return DoctorCheck(name, "fail", "Verify service account does not match TWILIO_ACCOUNT_SID")
 
-        if account.status != "active":
-            return DoctorCheck(
-                name,
-                "fail",
-                f"credentials are valid, but the account is {account.status}",
-            )
-
-        service = client.verify.v2.services(
-            current_app.config["TWILIO_SERVICE_SID"]
-        ).fetch()
         return DoctorCheck(
             name,
             "ok",
-            f"account active; Verify service available ({service.friendly_name})",
+            f"API key can read Verify service ({service.friendly_name})",
         )
     except Exception as exception:
         return DoctorCheck(name, "fail", _exception_detail(exception))

@@ -12,6 +12,7 @@ from app.auth import auth
 from .forms import LoginForm, TwoFactorAuthSelectForm, TwoFactorAuthCodeForm, MagicLinkEmailForm, MagicLinkSelectForm, \
     ForgotPasswordEmailForm, ResetPasswordForm
 from app import db, sm, audit
+from app.twilio import TwilioConfigurationError
 from ..core.helper import send_email, send_sms, parse_user_agent, route_url, logout_session
 from ..core.forms import ConfirmActionForm
 
@@ -302,7 +303,7 @@ def magic_link(raw_token: str = None):
                 )
                 send_sms(body=message, recipient=user.phone_number)
                 destination = 'phone via text'
-        except (SendGridHTTPError, TwilioRestException, OSError) as exception:
+        except (SendGridHTTPError, TwilioRestException, TwilioConfigurationError, OSError) as exception:
             LoginTokenManager.invalidate_login_token(new_token_obj)
             current_app.logger.warning(
                 'Magic link delivery failed via %s (%s, HTTP %s, code %s)',
@@ -493,7 +494,7 @@ def two_factor_auth(raw_token: str):
                 recipient = user.email if channel == 'email' else user.phone_number
                 try:
                     twilio_verify_send(to=recipient, channel=channel)
-                except (TwilioRestException, OSError) as exception:
+                except (TwilioRestException, TwilioConfigurationError, OSError) as exception:
                     current_app.logger.warning(
                         'Twilio Verify delivery failed via %s (%s, HTTP %s, code %s)',
                         channel, type(exception).__name__,

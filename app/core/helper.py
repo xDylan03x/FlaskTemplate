@@ -1,4 +1,3 @@
-import json
 import re
 from device_detector.enums import DeviceType
 from sentry_sdk.client import BaseClient
@@ -158,25 +157,6 @@ def route_url(url: str) -> str:
         return url_for("core.external_redirect", next=external)
 
     return "/"
-
-
-def get_messaging_error(exception: Exception) -> str:
-    detail = getattr(exception, 'msg', None) or getattr(exception, 'reason', None) or str(exception) or type(exception).__name__
-    try:
-        response = json.loads(getattr(exception, 'body', None) or '{}')
-        messages = [error['message'] for error in response.get('errors', []) if error.get('message')]
-        if messages:
-            detail = '; '.join(messages)
-    except (ValueError, TypeError, AttributeError, KeyError):
-        pass
-
-    status = getattr(exception, 'status_code', None) or getattr(exception, 'status', None)
-    code = getattr(exception, 'code', None)
-    if status:
-        detail = f'HTTP {status}: {detail}'
-    if code:
-        detail = f'{detail} (code {code})'
-    return ' '.join(detail.split())[:1000]
 
 
 def message_url(link: str | None) -> str | None:

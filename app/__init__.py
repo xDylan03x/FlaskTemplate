@@ -1,7 +1,6 @@
 import inspect
 import logging
 from pathlib import Path
-from twilio.rest import Client
 from sendgrid import SendGridAPIClient
 from flask_qrcode import QRcode
 from qrcode.image.svg import SvgPathImage
@@ -19,12 +18,12 @@ from .extensions.flask_permissions import PermissionManager
 from .extensions.flask_settings import SettingsManager
 from .extensions.flask_shortcuts import ShortcutManager
 from .extensions.flask_audit import AuditManager
+from .twilio import create_twilio_client, twilio_client
 
 # Create global instances of extensions
 db = SQLAlchemy(add_models_to_shell=True)
 migrate = Migrate()
 login = LoginManager()
-twilio_client = Client()
 sendgrid_client = SendGridAPIClient()
 qr = QRcode()
 compress = Compress()
@@ -33,7 +32,7 @@ sm = SettingsManager()
 shortcuts = ShortcutManager()
 audit = AuditManager()
 event_scrubber = EventScrubber(
-    denylist=DEFAULT_DENYLIST + ['raw_key', 'hashed_key', 'previous_hashed_key'],
+    denylist=DEFAULT_DENYLIST + ['raw_key', 'hashed_key', 'previous_hashed_key', 'TWILIO_API_KEY_SECRET'],
     recursive=True, send_default_pii=True,
 )
 
@@ -61,10 +60,9 @@ def create_app(cfg: Config = Config) -> Flask:
     migrate.init_app(app, db)
     login.init_app(app)
     login.login_view = 'auth.login'
-    twilio_client.username = app.config.get('TWILIO_ACCOUNT_SID')
-    twilio_client.password = app.config.get('TWILIO_AUTH_TOKEN')
-    twilio_client.account_sid = twilio_client.username
-    twilio_client.auth = (twilio_client.username, twilio_client.password)
+    if (app.config.get('TWILIO_ACCOUNT_SID') and app.config.get('TWILIO_API_KEY_SID')
+            and app.config.get('TWILIO_API_KEY_SECRET')):
+        app.extensions["twilio"] = create_twilio_client(app.config)
     sendgrid_client.api_key = app.config.get('SENDGRID_API_KEY')
     sendgrid_client.auth = f'Bearer {sendgrid_client.api_key}'
     sendgrid_client.reset_request_headers()

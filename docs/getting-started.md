@@ -193,11 +193,22 @@ See [SendGrid sender verification](https://www.twilio.com/docs/sendgrid/ui/accou
 
 ### Twilio: verification codes and text messages
 
-1. Create a [Twilio account](https://www.twilio.com/try-twilio). Copy the Account SID (`AC...`) and Auth Token from the account console into `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`.
-2. Create a **Verify Service**, give it your app's display name, and configure six-digit verification codes to match the code-entry forms. Put the service SID (`VA...`) in `TWILIO_SERVICE_SID`. This is a Verify Service SID, not a Messaging Service SID.
+1. In your [Twilio account](https://www.twilio.com/try-twilio), copy the Account SID (`AC...`) to `TWILIO_ACCOUNT_SID`. Create one [Restricted API key](https://www.twilio.com/docs/iam/api-keys/restricted-api-keys) in US1 per deployment. Save its SID (`SK...`) and secret as `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` in that deployment's runtime environment. Use the permissions listed below.
+2. Set `TWILIO_SERVICE_SID` to your Verify Service SID (`VA...`). For a new setup, create a **Verify Service** with the app's display name and six-digit codes. When switching an existing deployment to an API key, keep its Account SID and Verify Service SID to preserve authenticator enrollments.
 3. To support email 2FA, create a second active SendGrid Dynamic Template containing `{{twilio_code}}` in its body. Create a Verify email integration using the verified sender, a SendGrid API key, and that template ID, then associate it with your Verify Service. This template ID is configured in Twilio, not in `SENDGRID_EMAIL_TEMPLATE_ID`.
 4. For ordinary text messages, obtain an SMS-capable Twilio phone number and complete any messaging setup required by Twilio for its use. Store it in `FROM_PHONE_NUMBER` in E.164 format, such as `+12025550123`. Replace the example file's placeholder number.
 5. Configure the Verify channels and destination permissions needed for SMS and voice verification if you plan to offer those options.
+
+| Twilio permission | Used for |
+| --- | --- |
+| `twilio/verify/verification/create` | Send email, SMS, and voice codes |
+| `twilio/verify/verification-check/create` | Check email, SMS, and voice codes |
+| `twilio/verify/factor/create`, `twilio/verify/factor/update` | Enroll and confirm an authenticator |
+| `twilio/verify/challenge/create` | Check authenticator codes |
+| `twilio/messaging/messages/create` | Send ordinary SMS |
+| `twilio/verify/service/read` | Read the configured service in `flask doctor` |
+
+See Twilio's [Verify permissions](https://docs-resources.prod.twilio.com/documents/Twilio_Restricted_API_Keys_Permissions_-_Verify_Permissions.pdf) and [Messaging permissions](https://docs-resources.prod.twilio.com/documents/Twilio_Restricted_API_Keys_Permissions_-_Messaging_Permissions.pdf). For an existing app, add the new variables before upgrading, then remove `TWILIO_AUTH_TOKEN` from that deployment's runtime configuration once the new key is verified.
 
 The application uses Verify for email, SMS, voice, and authenticator-code verification. It uses Twilio Messaging separately for magic links, profile phone verification links, and text notifications. A Verify Service alone does not supply the number used by those ordinary texts.
 
@@ -287,7 +298,7 @@ Gunicorn binds to `127.0.0.1:$APP_PORT`; the reverse proxy forwards traffic to t
 
 ### Checking the completed setup
 
-Run `flask --app app doctor` after configuring the database and providers. It checks database connectivity, Twilio account/service/number access, SendGrid key/template access, and storage bucket access. A successful check does not test browser CORS, OAuth callbacks, or actual message delivery; verify those through the application's registration, login, and upload flows.
+Run `flask --app app doctor` after configuring the database and providers. It checks database connectivity, whether the Twilio API key can read the configured Verify service in the configured account, SendGrid key/template access, and storage bucket access. Verify SMS delivery, email, SMS and voice code delivery and checks, and authenticator setup and login separately. Test browser CORS and OAuth callbacks through the application's registration, login, and upload flows.
 
 Common setup failures:
 
