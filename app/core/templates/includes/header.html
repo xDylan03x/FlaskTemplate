@@ -27,7 +27,7 @@
                 <a href="{{ url_for('core.index') }}" class="inline-flex min-w-0 items-center gap-2 text-xl font-medium">
                     {% if show_logo %}
                         <img src="{{ url_for('static', filename=header_logo) }}" alt="{{ '' if show_app_name else app_name }}"
-                             class="m-1 h-auto max-h-10 w-auto max-w-none shrink-0">
+                             class="m-1 h-auto max-h-7 w-auto max-w-none shrink-0">
                     {% endif %}
                     {% if show_app_name %}
                         <span class="truncate">{{ app_name }}</span>
