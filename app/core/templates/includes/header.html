@@ -10,6 +10,17 @@
     </ul>
 </li>
 {% endmacro %}
+<div aria-hidden="true" class="safari-status-bar-tint bg-neutral"></div>
+<script>
+    // Mobile Safari before 26 reads the status bar color from the meta tag.
+    if (CSS.supports('-webkit-touch-callout', 'none') && !CSS.supports('animation-timeline', 'scroll()')) {
+        const tint = document.querySelector('.safari-status-bar-tint');
+        const themeColor = document.createElement('meta');
+        themeColor.name = 'theme-color';
+        themeColor.content = getComputedStyle(tint).backgroundColor;
+        document.head.append(themeColor);
+    }
+</script>
 <div class="relative z-30 bg-neutral shadow text-neutral-content print:hidden">
     <div class="navbar max-w-6xl px-6 mx-auto">
         <div class="navbar-start max-lg:min-w-0 max-lg:flex-1">

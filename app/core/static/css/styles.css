@@ -8,6 +8,25 @@
 }
 
 @layer components {
+    .safari-status-bar-tint {
+        display: none;
+    }
+
+    @supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) and (background-clip: text) {
+        @media screen and (any-pointer: coarse) {
+            .safari-status-bar-tint {
+                display: block;
+                position: fixed;
+                inset: 0 0 auto;
+                z-index: 40;
+                height: 12px;
+                pointer-events: none;
+                /* WebKit samples the color at the viewport edge. Empty text clips the paint. */
+                background-clip: text;
+            }
+        }
+    }
+
     .title {
         @apply text-7xl font-black uppercase;
     }
