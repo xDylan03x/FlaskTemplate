@@ -214,6 +214,16 @@ The application uses Verify for email, SMS, voice, and authenticator-code verifi
 
 Follow the official [Verify quickstarts](https://www.twilio.com/docs/verify/quickstarts) and [Verify email integration guide](https://www.twilio.com/docs/verify/email), including its SendGrid key permissions. The initial administrator uses email 2FA, so test that integration before relying on the administrator login.
 
+#### Passkey management
+
+Passkeys are off by default. In [Twilio Verify](https://www.twilio.com/docs/verify/api/service), update the existing service identified by `TWILIO_SERVICE_SID` with your relying party domain, name, and exact HTTPS origin. The same service continues to handle verification codes and authenticator apps. Validate that the deployment’s Restricted key can create, verify, and delete passkey factors and create and approve passkey challenges in staging. Then set `ENABLE_PASSKEYS="true"`.
+
+Users can manage their passkeys under **Account Settings → Security → Passkeys** after a fresh login. Choose **Add Passkey** to open the setup page. Enrollment requires a browser with native WebAuthn JSON support. Enrolled users can choose **Log In With A Passkey** or select **Passkey** when prompted for a second factor. When a passkey sign-in requires 2FA under the account’s policy, the user chooses a different method for the second factor.
+
+Setting `ENABLE_PASSKEYS="false"` disables passkey management, sign-in, and 2FA. Stored enrollments are retained for use if passkeys are enabled again with the same Verify service.
+
+If a user enrolled a passkey on a different Verify service, they must add a passkey on the current service to use it for sign-in or 2FA. They can remove the old passkey on the Passkeys page while the deployment’s API key can access its original service.
+
 ### File storage: Cloudflare R2 or another S3-compatible provider
 
 The current storage client signs requests with `region_name="auto"`, matching Cloudflare R2. For R2:

@@ -1,18 +1,21 @@
+from time import time
 from urllib.parse import urlencode
+from uuid import uuid4
 import requests
 from python_http_client.exceptions import HTTPError as SendGridHTTPError
 from twilio.base.exceptions import TwilioRestException
 from app.auth.helper import get_ip_from_request, twilio_verify_send, twilio_verify_check, hibp_password_check, get_oauth_providers
-from app.models import NotificationCategory, UserDevice
+from app.models import NotificationCategory, Passkey, UserDevice
 from app.model_managers import UserManager, LoginTokenManager, LoginRecordManager, UserDeviceManager, \
     NotificationManager
-from flask_login import login_user
+from flask_login import current_user, login_user
 from flask import flash, request, redirect, render_template, url_for, current_app, session, abort, g
 from app.auth import auth
 from .forms import LoginForm, TwoFactorAuthSelectForm, TwoFactorAuthCodeForm, MagicLinkEmailForm, MagicLinkSelectForm, \
-    ForgotPasswordEmailForm, ResetPasswordForm
-from app import db, sm, audit
-from app.twilio import TwilioConfigurationError
+    ForgotPasswordEmailForm, ResetPasswordForm, TwoFactorAuthPasskeyForm
+from app import db, sm, audit, login as login_manager
+from app.extensions.twilio import TwilioConfigurationError
+from app.extensions.twilio_passkeys import active_passkeys, get_passkey_service_sid
 from ..core.helper import send_email, send_sms, parse_user_agent, route_url, logout_session
 from ..core.forms import ConfirmActionForm
 
@@ -21,6 +24,45 @@ TOKEN_EXPIRED_MESSAGE = 'The link or token you used has expired. Please try agai
 REQUIRES_2FA_MESSAGE = 'For security, please complete the two-factor authentication process to log in.'
 WRONG_EMAIL_PASSWORD_MESSAGE = 'Incorrect email or password.'
 NO_2FA_METHOD_MESSAGE = 'No eligible two-factor authentication method is available. Please use another login method or contact an administrator.'
+PASSWORD_LOGIN_SOURCES = ('traditional login', 'traditional login needing 2fa')
+PASSKEY_LOGIN_SOURCE = 'passkey'
+DIRECT_LOGIN_SOURCES = (*PASSWORD_LOGIN_SOURCES, 'magic link', 'oauth authorization state', PASSKEY_LOGIN_SOURCE)
+LOGIN_REFRESH_PREFIX = 'reauthenticate:'
+LOGIN_REFRESH_TIMEOUT = 15 * 60
+
+
+@login_manager.needs_refresh_handler
+def refresh_login():
+    if session.get('actual_user'):
+        abort(403)
+    if 'GET' in request.url_rule.methods:
+        destination = url_for(request.endpoint, **request.view_args)
+        query = urlencode(list(request.args.items(multi=True)))
+        if query:
+            destination += '?' + query
+    else:
+        destination = url_for('core.security_settings')
+    refresh = {
+        'next': LOGIN_REFRESH_PREFIX + uuid4().hex,
+        'user': current_user.get_id(),
+        'destination': destination,
+        'expires': time() + LOGIN_REFRESH_TIMEOUT,
+    }
+    session['login_refresh'] = refresh
+    flash('Please log in again to continue.', 'info')
+    return redirect(url_for('auth.login', next=refresh['next']))
+
+
+def _login_refresh(next_url, user=None):
+    """Resolve the refresh marker carried through the existing login tokens."""
+    if not next_url or not next_url.startswith(LOGIN_REFRESH_PREFIX):
+        return None
+    refresh = session.get('login_refresh')
+    if (not refresh or refresh['next'] != next_url or refresh['expires'] <= time()
+            or not current_user.is_authenticated or refresh['user'] != current_user.get_id()
+            or session.get('actual_user') or (user is not None and user.get_id() != refresh['user'])):
+        abort(403)
+    return refresh
 
 
 def _get_login_device(user, login_token):
@@ -57,7 +99,9 @@ def set_device_cookies(response):
 
 
 def _requires_two_factor_auth(user, login_token, user_device):
-    if current_app.config.get('BYPASS_AUTHENTICATION', False):
+    if (current_app.config.get('BYPASS_AUTHENTICATION', False)
+            and login_token.auth_source != PASSKEY_LOGIN_SOURCE
+            and not (login_token.next_url or '').startswith(LOGIN_REFRESH_PREFIX)):
         return False
     untrusted_device = not user_device or not user_device.device_trusted
     if login_token.create_account or login_token.for_impersonation or login_token.reset_password:
@@ -65,15 +109,15 @@ def _requires_two_factor_auth(user, login_token, user_device):
     # Preserve verification and session-restoration behavior outside normal logins.
     if login_token.verify_phone_number or login_token.auth_source == 'restoring from impersonation session':
         return untrusted_device
-    if login_token.auth_source not in ('traditional login', 'traditional login needing 2fa', 'magic link', 'oauth authorization state'):
+    if login_token.auth_source not in DIRECT_LOGIN_SOURCES:
         return False
     if untrusted_device and (user.can('authentication_policies.unknown_device_requires_2fa') or user.get_setting('security.unknown_device_requires_2fa')):
         return True
-    password_rules_apply = login_token.auth_source in ('traditional login', 'traditional login needing 2fa') or user.can('authentication_policies.2fa_applies_to_alternative_login_methods') or user.get_setting('security.2fa_applies_to_alternative_login_methods')
+    password_rules_apply = login_token.auth_source in PASSWORD_LOGIN_SOURCES or user.can('authentication_policies.2fa_applies_to_alternative_login_methods') or user.get_setting('security.2fa_applies_to_alternative_login_methods')
     return password_rules_apply and (user.can('authentication_policies.2fa_required') or user.get_setting('security.two_factor_auth'))
 
 
-def _two_factor_methods(user, magic_link_channel=None):
+def _two_factor_methods(user, magic_link_channel=None, auth_source=None):
     methods = []
     if user.email_verified and magic_link_channel != 'email':
         methods.append('Email')
@@ -81,16 +125,41 @@ def _two_factor_methods(user, magic_link_channel=None):
         methods.extend(['Text', 'Call'])
     if user.totp_verified:
         methods.append('Authenticator App')
+    if (get_passkey_service_sid() and user.status == 'active'
+            and auth_source in DIRECT_LOGIN_SOURCES and auth_source != PASSKEY_LOGIN_SOURCE
+            and db.session.scalar(active_passkeys().where(Passkey.user_id == user.id).limit(1)) is not None):
+        methods.append('Passkey')
     return methods
 
 
-def _complete_two_factor_auth(user, login_token, form, can_trust_device):
+def _passkey_login_valid(login_token, user) -> bool:
+    if not login_token.passkey_uuid:
+        return login_token.auth_source != PASSKEY_LOGIN_SOURCE
+    proof = session.get('passkey_login')
+    if (not get_passkey_service_sid() or user.status != 'active'
+            or proof != {'token': login_token.uuid36, 'user': user.get_id()}):
+        return False
+    return db.session.scalar(active_passkeys().where(
+        Passkey.uuid36 == login_token.passkey_uuid, Passkey.user_id == user.id,
+    )) is not None
+
+
+def _can_trust_device(login_token, user_device) -> bool:
+    return (not user_device or not user_device.device_trusted) and not (
+        login_token.reset_password or login_token.for_impersonation or
+        login_token.verify_phone_number or login_token.create_account
+    )
+
+
+def _complete_two_factor_auth(user, login_token, form, can_trust_device, passkey_uuid=None):
     # Revocation may have happened while the verification provider was responding.
     db.session.refresh(login_token)
     if not login_token.is_valid(request.view_args['raw_token']):
         abort(400)
     login_token.immediate_login = True
     login_token.two_factor_verified = True
+    if passkey_uuid:
+        login_token.passkey_uuid = passkey_uuid
     if can_trust_device and form.trust_device.data:
         user_device = _get_login_device(user, login_token)
         user_device.device_trusted = True
@@ -104,14 +173,15 @@ def _complete_two_factor_auth(user, login_token, form, can_trust_device):
 def login():
     """The actual login form page"""
     next_url = request.args.get('next', None)
+    refresh = _login_refresh(next_url)
     form = LoginForm()
-    bypass_authentication = current_app.config.get('BYPASS_AUTHENTICATION', False)
+    bypass_authentication = not refresh and current_app.config.get('BYPASS_AUTHENTICATION', False)
     if bypass_authentication:
         form.password.validators = []
         form.password.flags.required = False
     create_accounts = sm.system_setting('authentication.allow_account_creation')
     context = dict(title='Log In', form=form, next_url=next_url, create_accounts=create_accounts,
-                   oauth_providers=get_oauth_providers())
+                   oauth_providers=get_oauth_providers(), passkeys_available=bool(get_passkey_service_sid()))
     if form.validate_on_submit():
         user = UserManager.get_user_by_email(form.email.data.lower().strip())
 
@@ -127,6 +197,7 @@ def login():
             flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
             return render_template('login.html', **context), 401
 
+        _login_refresh(next_url, user)
         authenticated_user_id = user.get_id()
         # If the password is incorrect
         if not bypass_authentication and not user.check_password(form.password.data):
@@ -226,6 +297,8 @@ def magic_link(raw_token: str = None):
     """Page to generate and verify magic links"""
     # If the user has not entered their email
     if raw_token is None:
+        next_url = request.args.get('next')
+        _login_refresh(next_url)
         form = MagicLinkEmailForm()
         if form.validate_on_submit():
             user = UserManager.get_user_by_email(form.email.data)
@@ -240,7 +313,8 @@ def magic_link(raw_token: str = None):
                 flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
                 return render_template('magic_link_email.html', title='Login with Magic Link', form=form)
 
-            _, raw_token = LoginTokenManager.create_login_token(user_id=user.id, next_url=request.args.get('next', None), auth_source='magic link')
+            _login_refresh(next_url, user)
+            _, raw_token = LoginTokenManager.create_login_token(user_id=user.id, next_url=next_url, auth_source='magic link')
             return redirect(url_for('auth.magic_link', raw_token=raw_token))
         return render_template('magic_link_email.html', title='Login with Magic Link', form=form)
 
@@ -266,13 +340,14 @@ def magic_link(raw_token: str = None):
         flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
 
+    refresh = _login_refresh(login_token.next_url, user)
     form = MagicLinkSelectForm()
     form.method.choices = []
     user_device = UserDeviceManager.find_device(user.id)
     requires_2fa = _requires_two_factor_auth(user, login_token, user_device)
-    if user.email_verified and (not requires_2fa or _two_factor_methods(user, 'email')):
+    if user.email_verified and (not requires_2fa or _two_factor_methods(user, 'email', login_token.auth_source)):
         form.method.choices.append('Email')
-    if user.phone_number_verified and (not requires_2fa or _two_factor_methods(user, 'text')):
+    if user.phone_number_verified and (not requires_2fa or _two_factor_methods(user, 'text', login_token.auth_source)):
         form.method.choices.append('Text')
     if not form.method.choices:
         flash(NO_2FA_METHOD_MESSAGE, 'error')
@@ -315,6 +390,9 @@ def magic_link(raw_token: str = None):
             return redirect(url_for('auth.magic_link', raw_token=raw_token))
         audit.log(f'{method} login link requested', target=user, actor='Anonymous')
         flash(f'A login link has been sent to your {destination}.', 'info')
+        if refresh:
+            flash('Open the link in this browser to continue.', 'info')
+            return redirect(url_for('auth.login', next=refresh['next']))
         return redirect(url_for('auth.login'))
 
     return render_template('magic_link_select_method.html', title='Login with Magic Link', form=form)
@@ -325,6 +403,7 @@ def oauth_authorize(provider: str):
     """Page to generate and direct to oauth verification"""
     provider_data = current_app.config['OAUTH2_PROVIDERS'].get(provider)
     next_url = request.args.get('next', None)
+    _login_refresh(next_url)
 
     # If the provider isn't supported
     if provider_data is None:
@@ -439,6 +518,7 @@ def oauth_callback(provider: str):
         audit.log("OAuth login rejected: account or login request unavailable", actor="Anonymous")
         flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
+    _login_refresh(state_token.next_url, user)
     _, raw_token = LoginTokenManager.create_login_token(
         user_id=user.id, immediate_login=True, next_url=state_token.next_url,
         auth_source='oauth authorization state')
@@ -464,17 +544,18 @@ def two_factor_auth(raw_token: str):
 
     # If the user isn't found or cannot log in
     user = UserManager.get_user_by_id(login_token.user_id)
-    if not user or not user.can_login():
+    if not user or not user.can_login() or not _passkey_login_valid(login_token, user):
         flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
 
+    _login_refresh(login_token.next_url, user)
     if (login_token.reset_password or
             (not login_token.immediate_login and not login_token.verify_phone_number) or
             (login_token.auth_source == 'magic link' and login_token.magic_link_channel not in ('email', 'text'))):
         flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
 
-    methods = _two_factor_methods(user, login_token.magic_link_channel)
+    methods = _two_factor_methods(user, login_token.magic_link_channel, login_token.auth_source)
     if not methods:
         flash(NO_2FA_METHOD_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
@@ -506,13 +587,14 @@ def two_factor_auth(raw_token: str):
                                     verification_method=method.lower().replace(' ', '_')))
         return render_template('2fa_select_method.html', title='Two-Factor Authentication', form=form)
 
-    # If a code has been sent, show the appropriate form
-    form = TwoFactorAuthCodeForm()
     user_device = UserDeviceManager.find_device(user.id)
-    can_trust_device = (not user_device or not user_device.device_trusted) and not (
-        login_token.reset_password or login_token.for_impersonation or
-        login_token.verify_phone_number or login_token.create_account
-    )
+    can_trust_device = _can_trust_device(login_token, user_device)
+    if verification_method == 'passkey':
+        return render_template('2fa_enter_code.html', title='Two-Factor Authentication', raw_token=raw_token,
+                               method=verification_method, form=TwoFactorAuthPasskeyForm(),
+                               can_trust_device=can_trust_device)
+
+    form = TwoFactorAuthCodeForm()
 
     # If the user chose email verification
     if verification_method == 'email':
@@ -621,6 +703,12 @@ def login_with_token(raw_token: str):
         return redirect(url_for('auth.login'))
 
     authenticated_user_id = user.get_id()
+    refresh = _login_refresh(login_token.next_url, user)
+    fresh = (login_token.auth_source in DIRECT_LOGIN_SOURCES and not login_token.verify_phone_number
+             and not login_token.create_account and not login_token.for_impersonation
+             and not session.get('actual_user'))
+    if refresh and not fresh:
+        abort(403)
     if login_token.auth_source == 'magic link' and login_token.magic_link_channel not in ('email', 'text'):
         flash('Please request a new magic link to log in.', 'error')
         return redirect(url_for('auth.login'))
@@ -632,7 +720,7 @@ def login_with_token(raw_token: str):
             db.session.commit()
             audit.log("User verified email address", target=user, actor=user)
 
-    if not user.can_login():
+    if not user.can_login() or not _passkey_login_valid(login_token, user):
         flash(CONTACT_ADMINISTRATOR_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
 
@@ -640,7 +728,7 @@ def login_with_token(raw_token: str):
     db.session.commit()
 
     if not login_token.two_factor_verified and _requires_two_factor_auth(user, login_token, user_device):
-        if not _two_factor_methods(user, login_token.magic_link_channel):
+        if not _two_factor_methods(user, login_token.magic_link_channel, login_token.auth_source):
             flash(NO_2FA_METHOD_MESSAGE, 'error')
             return redirect(url_for('auth.login'))
         flash(REQUIRES_2FA_MESSAGE, 'info')
@@ -668,18 +756,21 @@ def login_with_token(raw_token: str):
         NotificationManager.send_notification(user, 'Phone Number Verified', body, NotificationCategory.PHONE_NUMBER_CHANGE)
     LoginRecordManager.create_login_record(user.id, get_ip_from_request(request), user_agent, login_token, user_device)
     # A credential change during redemption must not grant a session with the new identity.
-    if user.get_id() != authenticated_user_id or not user.can_login():
+    if user.get_id() != authenticated_user_id or not user.can_login() or not _passkey_login_valid(login_token, user):
         flash(TOKEN_EXPIRED_MESSAGE, 'error')
         return redirect(url_for('auth.login'))
-    login_user(user, remember=login_token.remember_login)
+    login_user(user, remember=login_token.remember_login, fresh=fresh)
+    session.pop('login_refresh', None)
+    session.pop('passkey_login', None)
+    session.pop('passkey_challenge', None)
     session['theme'] = user.get_setting('preferences.theme') or sm.system_setting('application.default_theme')
-    if current_app.config.get('BYPASS_AUTHENTICATION', False):
+    if current_app.config.get('BYPASS_AUTHENTICATION', False) and not refresh and not login_token.passkey_uuid:
         flash('Password and two-factor authentication are bypassed.', 'info')
 
     actor = UserManager.get_user_by_uuid36(session['actual_user']) if session.get('actual_user') else user
     audit.log(f"User logged in ({login_token.auth_source})", target=user, actor=actor or user)
 
-    next_url = login_token.next_url
+    next_url = refresh['destination'] if refresh else login_token.next_url
     if user.status == 'pending':
         next_url = url_for('core.setup_account')
     elif next_url is None:

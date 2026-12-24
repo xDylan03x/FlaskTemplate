@@ -1,0 +1,17 @@
+{% extends 'account-settings/base.html' %}
+{% block settings_content %}
+
+    <form action="{{ url_for('core.enroll_passkey') }}" method="post" autocomplete="off"
+          data-passkey-form="create" data-verify-url="{{ url_for('core.verify_passkey') }}">
+        {{ form.csrf_token }}
+
+        {{ form.name.label(class="label") }}
+        {{ form.name(class="input mt-1 w-full") }}
+        <p class="form-error mt-2" data-error role="alert" hidden></p>
+        <noscript><p class="support mt-2">Enable JavaScript to add a passkey.</p></noscript>
+
+        {{ form.submit(class='btn btn-primary mt-8 w-full', disabled=true) }}
+    </form>
+    <script defer src="{{ url_for('static', filename='js/passkeys.js') }}"></script>
+
+{% endblock %}

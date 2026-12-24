@@ -10,9 +10,23 @@
                     <p class="text-sm text-base-content/80 mt-2">Welcome back. Choose a log in method.</p>
                 </div>
                 <div class="mt-6 space-y-3">
-                    <a href="{{ url_for('auth.magic_link', next=next_url) }}" class="btn btn-outline w-full">
+                    {% if passkeys_available %}
+                        <form action="{{ url_for('auth.passkey_challenge', next=next_url) }}" method="post"
+                              data-passkey-form="get" data-verify-url="{{ url_for('auth.verify_passkey') }}">
+                            {% if form.csrf_token is defined %}
+                                {{ form.csrf_token(id='passkey-csrf-token') }}
+                            {% endif %}
+                            <button type="submit" class="btn btn-sm btn-outline w-full" disabled>
+                                <i class="bi bi-fingerprint inline-flex items-center justify-center size-4 text-base leading-none" aria-hidden="true"></i>
+                                Log In With A Passkey
+                            </button>
+                            <p class="form-error mt-2" data-error role="alert" hidden></p>
+                        </form>
+                        <script defer src="{{ url_for('static', filename='js/passkeys.js') }}"></script>
+                    {% endif %}
+                    <a href="{{ url_for('auth.magic_link', next=next_url) }}" class="btn btn-sm btn-outline w-full">
                         <i class="bi bi-link-45deg inline-flex items-center justify-center leading-none text-base size-4" aria-hidden="true"></i>
-                        Log in with a magic link
+                        Log In With A Magic Link
                     </a>
                     {% if oauth_providers %}
                         <div class="grid grid-cols-1 {% if oauth_providers|length > 1 %}sm:grid-cols-2{% endif %} gap-3">

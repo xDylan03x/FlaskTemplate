@@ -7,6 +7,7 @@ from wtforms.validators import DataRequired, Email, EqualTo, Optional, Length, V
 import phonenumbers
 from app import db, shortcuts, sm
 from app.models import User
+from app.extensions.twilio_passkeys import get_passkey_service_sid
 from .helper import normalize_phone_number, route_url
 from .settings import SHORTCUT_SLOTS
 from .speed_dial import DEFAULT_SHORTCUT_ICON, SHORTCUT_ICON_CHOICES, normalize_shortcut_icon, shortcut_preferences, shortcut_url
@@ -244,6 +245,13 @@ class SecuritySettingsForm(FlaskForm):
         'password_breach_check': ('security.password_breach_check', 'authentication_policies.password_breach_checking'),
     }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if get_passkey_service_sid():
+            self.two_factor_alternative_logins.description = (
+                'Also apply your two-factor authentication setting to passkey, magic-link, and OAuth logins.'
+            )
+
 
 class NewUserForm(PhoneNumberForm):
     name = StringField('Name', validators=[DataRequired()])
@@ -266,6 +274,12 @@ class TOTPVerifyForm(FlaskForm):
 
 class ConfirmActionForm(FlaskForm):
     submit = SubmitField('Confirm')
+
+
+class PasskeyForm(FlaskForm):
+    name = StringField('Passkey Name', validators=[DataRequired(), Length(max=64)],
+                       filters=[lambda value: (value or '').strip()])
+    submit = SubmitField('Add Passkey')
 
 
 class SystemSettingsForm(FlaskForm):

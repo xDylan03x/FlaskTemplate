@@ -59,6 +59,7 @@ class User(db.Model, UserMixin):
         phone_number: Phone number in E.164 format
         email_verified
         phone_number_verified
+        passkey_identity: Stable identifier for the user's Twilio passkey entity
         deleted: Soft delete flag
         deleted_at
 
@@ -69,6 +70,8 @@ class User(db.Model, UserMixin):
         login_tokens: One-to-many relationship with LoginToken model
         login_records: One-to-many relationship with LoginRecord model
     """
+    __table_args__ = (sa.UniqueConstraint('passkey_identity', name='uq_user_passkey_identity'),)
+
     id: so.Mapped[int] = so.mapped_column(primary_key=True)
     uuid36: so.Mapped[str] = so.mapped_column(sa.String(36), unique=True, index=True, nullable=False, default=lambda: str(uuid.uuid4()))
     created_at: so.Mapped[datetime] = so.mapped_column(sa.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(tz=timezone.utc))
@@ -87,6 +90,7 @@ class User(db.Model, UserMixin):
     totp_verified: so.Mapped[bool] = so.mapped_column(sa.Boolean, default=False)
     totp_entity: so.Mapped[str] = so.mapped_column(sa.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     totp_factor: so.Mapped[Optional[str]] = so.mapped_column(sa.String(256))
+    passkey_identity: so.Mapped[Optional[str]] = so.mapped_column(sa.String(32))
     deleted: so.Mapped[bool] = so.mapped_column(sa.Boolean, default=False, nullable=False)
     deleted_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime)
 
@@ -228,6 +232,42 @@ class UserGroup(db.Model):
         return '<UserGroup {}>'.format(self.title)
 
 
+class Passkey(db.Model):
+    """
+    Model representing a user's Twilio passkey enrollment.
+    Attributes:
+        id
+        uuid36
+        created_at
+
+        name: User-provided label
+        service_sid: Twilio Verify service that owns the factor
+        factor_sid: Twilio identifier for the passkey factor
+        credential_id: WebAuthn credential identifier, saved after verification
+        enrollment_expires_at: Deadline for an unused enrollment attempt
+        verified_at: When Twilio confirmed the enrollment
+        revoked_at: When the passkey was disabled locally pending provider removal
+
+        user_id: Foreign key to the User model
+    """
+    id: so.Mapped[int] = so.mapped_column(primary_key=True)
+    uuid36: so.Mapped[str] = so.mapped_column(sa.String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
+    created_at: so.Mapped[datetime] = so.mapped_column(sa.DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    name: so.Mapped[str] = so.mapped_column(sa.String(64), nullable=False)
+    service_sid: so.Mapped[str] = so.mapped_column(sa.String(34), nullable=False)
+    factor_sid: so.Mapped[str] = so.mapped_column(sa.String(34), unique=True, nullable=False)
+    credential_id: so.Mapped[Optional[str]] = so.mapped_column(sa.String(1400), unique=True)
+    enrollment_expires_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
+    verified_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
+    revoked_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime(timezone=True))
+
+    user_id: so.Mapped[int] = so.mapped_column(sa.ForeignKey('user.id'), index=True, nullable=False)
+
+    def __repr__(self):
+        return '<Passkey {}>'.format(self.uuid36)
+
+
 class LoginToken(db.Model):
     """
     Model representing a login token for user authentication.
@@ -247,6 +287,7 @@ class LoginToken(db.Model):
         create_account: Whether the token is used for account creation
         two_factor_verified: Whether 2FA was completed for this token
         magic_link_channel: Delivery channel for an issued magic link
+        passkey_uuid: Local UUID of the passkey used to sign in or complete 2FA, retained if the passkey is removed
         used: Whether the token has been used
         auth_source: Source of authentication (traditional username/password, magic link, social, etc.)
 
@@ -268,6 +309,7 @@ class LoginToken(db.Model):
     create_account: so.Mapped[Optional[bool]] = so.mapped_column(sa.Boolean, default=False)
     two_factor_verified: so.Mapped[bool] = so.mapped_column(sa.Boolean, default=False, nullable=False)
     magic_link_channel: so.Mapped[Optional[str]] = so.mapped_column(sa.String(16))
+    passkey_uuid: so.Mapped[Optional[str]] = so.mapped_column(sa.String(36))
     used: so.Mapped[bool] = so.mapped_column(sa.Boolean, default=False, nullable=False)
     used_at: so.Mapped[Optional[datetime]] = so.mapped_column(sa.DateTime)
     auth_source: so.Mapped[Optional[str]] = so.mapped_column(sa.String(128))

@@ -18,7 +18,7 @@ from .extensions.flask_permissions import PermissionManager
 from .extensions.flask_settings import SettingsManager
 from .extensions.flask_shortcuts import ShortcutManager
 from .extensions.flask_audit import AuditManager
-from .twilio import create_twilio_client, twilio_client
+from .extensions.twilio import create_twilio_client, twilio_client
 
 # Create global instances of extensions
 db = SQLAlchemy(add_models_to_shell=True)

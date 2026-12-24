@@ -21,6 +21,11 @@ class TwoFactorAuthCodeForm(FlaskForm):
     submit = SubmitField('Submit')
 
 
+class TwoFactorAuthPasskeyForm(FlaskForm):
+    trust_device = BooleanField('Trust This Device')
+    submit = SubmitField('Use Passkey')
+
+
 class MagicLinkEmailForm(FlaskForm):
     email = EmailField('Email', validators=[DataRequired(""), Length(1, 64), Email()])
     submit = SubmitField('Continue')

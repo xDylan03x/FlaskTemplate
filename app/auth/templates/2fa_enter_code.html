@@ -14,19 +14,27 @@
                     Please enter the authentication code sent to your phone via voice call.
                     {% elif method == 'authenticator_app' %}
                     Please enter the authentication code from your authenticator app.
+                    {% elif method == 'passkey' %}
+                    Use your passkey to continue.
                     {% else %}
                     Please enter your authentication code.
                     {% endif %}
                 </p>
 
-                <form class="mt-6" action="" method="post" autocomplete="off">
+                {% set using_passkey = method == 'passkey' %}
+                <form class="mt-6" method="post" autocomplete="off"
+                      {% if using_passkey %}action="{{ url_for('auth.passkey_challenge', raw_token=raw_token) }}"
+                      data-passkey-form="get" data-verify-url="{{ url_for('auth.verify_passkey', raw_token=raw_token) }}"
+                      {% else %}action=""{% endif %}>
                     {{ form.csrf_token }}
 
-                    {{ form.code.label(class="label text-sm font-medium text-base-content") }}
-                    {{ form.code(class="input mt-1 w-full", id="code", type="text", inputmode="numeric", autocomplete="one-time-code", pattern="[0-9]{6}", maxlength="6") }}
-                    {% for error in form.code.errors %}
-                        <p class="form-error">{{ error }}</p>
-                    {% endfor %}
+                    {% if not using_passkey %}
+                        {{ form.code.label(class="label text-sm font-medium text-base-content") }}
+                        {{ form.code(class="input mt-1 w-full", id="code", type="text", inputmode="numeric", autocomplete="one-time-code", pattern="[0-9]{6}", maxlength="6") }}
+                        {% for error in form.code.errors %}
+                            <p class="form-error">{{ error }}</p>
+                        {% endfor %}
+                    {% endif %}
 
                     {% if can_trust_device %}
                         <div class="mt-4">
@@ -38,8 +46,14 @@
                         </div>
                     {% endif %}
 
-                    {{ form.submit(class='btn btn-primary mt-6 w-full') }}
+                    {{ form.submit(class='btn btn-primary mt-6 w-full', disabled=using_passkey) }}
+                    {% if using_passkey %}
+                        <p class="form-error mt-2" data-error role="alert" hidden></p>
+                    {% endif %}
                 </form>
+                {% if using_passkey %}
+                    <script defer src="{{ url_for('static', filename='js/passkeys.js') }}"></script>
+                {% endif %}
 
                 <div class="border-t border-base-300 mt-6 pt-5 text-center">
                     <a href="{{ url_for('auth.two_factor_auth', raw_token=raw_token) }}" class="link link-hover text-sm text-base-content/80">Try another way</a>

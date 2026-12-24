@@ -6,7 +6,7 @@ import click
 from email_validator import validate_email, EmailNotValidError
 from flask import current_app
 from flask.cli import with_appcontext
-from .twilio import create_twilio_client
+from .extensions.twilio import create_twilio_client
 
 
 @dataclass(frozen=True)

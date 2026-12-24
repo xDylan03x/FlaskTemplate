@@ -1,0 +1,77 @@
+{% extends 'account-settings/base.html' %}
+{% block settings_actions %}
+    {% if can_enroll %}
+        <a class="btn btn-sm btn-primary w-full sm:w-auto" href="{{ url_for('core.enroll_passkey') }}">
+            Add Passkey
+        </a>
+    {% endif %}
+{% endblock %}
+{% block settings_content %}
+
+    <div class="table-container mt-6">
+        <table class="table table-auto w-full">
+            <thead>
+                <tr>
+                    <th scope="col">Passkey</th>
+                    <th scope="col" class="hidden sm:table-cell">Status</th>
+                    <th scope="col">Added</th>
+                    <th scope="col" class="text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for passkey in records %}
+                    {% set remove_label = 'Retry Removal' if passkey.revoked_at else 'Remove' %}
+                    {% if passkey.revoked_at %}
+                        {% set status = 'Removal pending' %}
+                    {% elif can_enroll and passkey.service_sid == service_sid %}
+                        {% set status = 'Active' %}
+                    {% else %}
+                        {% set status = 'Unavailable' %}
+                    {% endif %}
+                    <tr>
+                        <td class="max-w-28 break-words sm:min-w-28 sm:max-w-80">
+                            <p class="text-sm font-medium text-base-content">{{ passkey.name }}</p>
+                            <p class="support mt-0 sm:hidden">{{ status }}</p>
+                        </td>
+                        <td class="hidden sm:table-cell">{{ status }}</td>
+                        <td class="sm:whitespace-nowrap">
+                            <time datetime="{{ passkey.verified_at|datetime_iso }}" x-data x-text="formatDateTime($el.dateTime)">{{ passkey.verified_at|format_datetime }}</time>
+                        </td>
+                        <td class="text-right">
+                            <button type="button" class="btn btn-sm btn-ghost text-error"
+                                    aria-label="{{ remove_label }} {{ passkey.name }}"
+                                    onclick="document.getElementById('remove-{{ passkey.uuid36 }}').showModal()">
+                                {{ remove_label }}
+                            </button>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" class="py-8 text-center text-base-content/70">No passkeys added yet.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% for passkey in records %}
+        <dialog id="remove-{{ passkey.uuid36 }}" class="modal modal-bottom sm:modal-middle">
+            <div class="modal-box">
+                <h3 class="text-lg font-bold">Remove Passkey</h3>
+                <p class="py-4 break-words">Remove {{ passkey.name }} from your account?</p>
+                <div class="modal-action">
+                    <form method="dialog">
+                        <button class="btn btn-sm">Cancel</button>
+                    </form>
+                    <form method="post" action="{{ url_for('core.remove_passkey', uuid36=passkey.uuid36) }}">
+                        {% if confirm_form.csrf_token is defined %}
+                            {{ confirm_form.csrf_token(id='remove-csrf-' ~ passkey.uuid36) }}
+                        {% endif %}
+                        <button type="submit" class="btn btn-sm btn-error">Remove</button>
+                    </form>
+                </div>
+            </div>
+        </dialog>
+    {% endfor %}
+
+{% endblock %}
