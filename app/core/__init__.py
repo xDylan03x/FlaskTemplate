@@ -11,3 +11,4 @@ sm.register_module(module, blueprint=core)
 shortcut_manager.register_many(shortcuts)
 
 from app.core import routes
+from app.core import passkey_management

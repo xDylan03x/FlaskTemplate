@@ -79,6 +79,7 @@ class Config:
         self.TWILIO_API_KEY_SID = os.environ.get("TWILIO_API_KEY_SID", None)
         self.TWILIO_API_KEY_SECRET = os.environ.get("TWILIO_API_KEY_SECRET", None)
         self.TWILIO_SERVICE_SID = os.environ.get("TWILIO_SERVICE_SID", None)
+        self.ENABLE_PASSKEYS = os.getenv("ENABLE_PASSKEYS", 'False').lower() in ('true', '1', 't')
         self.FROM_PHONE_NUMBER = os.environ.get("FROM_PHONE_NUMBER", None)
 
         # Sendgrid configuration - to use another provider, modify accordingly and update the core/helper.py

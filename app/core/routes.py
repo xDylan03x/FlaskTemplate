@@ -1,7 +1,8 @@
 from datetime import timedelta
+from functools import wraps
 from flask import render_template, request, flash, redirect, url_for, current_app, abort, session, \
     render_template_string
-from flask_login import login_required, current_user, login_user
+from flask_login import fresh_login_required, login_required, current_user, login_user
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from app.core import core
@@ -19,6 +20,17 @@ from ..extensions.flask_permissions import require_permission
 from app import pm
 from ..models import NotificationCategory, User, APIKey
 from .speed_dial import speed_dial_links
+
+
+def _fresh_account_login_required(view):
+    @wraps(view)
+    @fresh_login_required
+    def protected_view(*args, **kwargs):
+        if session.get('actual_user'):
+            abort(403)
+        return view(*args, **kwargs)
+
+    return protected_view
 
 
 @core.app_context_processor
@@ -94,7 +106,7 @@ def setup_account():
             if sm.can_manage('security.two_factor_auth') and not current_user.can('authentication_policies.2fa_required'):
                 current_user.set_setting('security.two_factor_auth', form.two_factor_auth.data)
             db.session.commit()
-        login_user(current_user._get_current_object())
+        login_user(current_user._get_current_object(), fresh=False)
         flash('Your account has been set up. You can now login using email and password or social logins.', 'success')
         LoginTokenManager.invalidate_create_account_token(current_user.id)
         return redirect(url_for('docs.articles', slug='core/getting-started'))
@@ -256,7 +268,7 @@ def mark_notification_read(uuid36):
 
 
 @core.route('/account-settings/security', methods=['GET', 'POST'])
-@login_required
+@_fresh_account_login_required
 def security_settings():
     form = SecuritySettingsForm()
     locked_settings = {field_name: current_user.can(policy) for field_name, (_, policy) in form.authentication_settings.items()}
@@ -284,7 +296,7 @@ def security_settings():
 
 
 @core.route('/account-settings/security/change-password', methods=['GET', 'POST'])
-@login_required
+@_fresh_account_login_required
 def change_password():
     form = ChangePasswordForm()
     if form.validate_on_submit():
@@ -306,7 +318,7 @@ def change_password():
 
 
 @core.route('/account-settings/security/enable-totp', methods=['GET', 'POST'])
-@login_required
+@_fresh_account_login_required
 def enable_totp():
     if current_user.totp_verified:
         flash('TOTP is already enabled for your account.', 'info')
@@ -351,7 +363,7 @@ def enable_totp():
 
 
 @core.route('/account-settings/security/disable-totp', methods=['POST'])
-@login_required
+@_fresh_account_login_required
 def disable_totp():
     if not ConfirmActionForm().validate_on_submit():
         abort(400)
@@ -365,7 +377,7 @@ def disable_totp():
 
 
 @core.route('/account-settings/security/login-history')
-@login_required
+@_fresh_account_login_required
 def login_history():
     page = request.args.get('page', 1, type=int)
     records = UserManager.get_logins(current_user.id, page=page)
@@ -375,7 +387,7 @@ def login_history():
 
 
 @core.route('/account-settings/security/manage-device/<string:uuid36>', methods=['GET', 'POST'])
-@login_required
+@_fresh_account_login_required
 def manage_device(uuid36):
     device = UserDeviceManager.get_device_by_uuid36(uuid36)
     # Make sure the device exists and the user owns it

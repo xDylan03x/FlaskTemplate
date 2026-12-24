@@ -214,7 +214,8 @@ class LoginTokenManager:
                            create_account: bool = False,
                            auth_source: str = None,
                            for_impersonation: bool = False,
-                           user_id: int = None) -> (LoginToken, str):
+                           user_id: int = None,
+                           passkey_uuid: str = None) -> (LoginToken, str):
         """
         Generate and store a new login token.
 
@@ -226,6 +227,7 @@ class LoginTokenManager:
         :param create_account: Whether this token is for account creation
         :param auth_source: Source of authentication
         :param user_id
+        :param passkey_uuid: Local UUID of the passkey used to authenticate
         :returns LoginToken, str: The login token record and raw token string
         """
         if next_url is None:
@@ -239,7 +241,8 @@ class LoginTokenManager:
             create_account=create_account,
             auth_source=auth_source,
             for_impersonation=for_impersonation,
-            user_id=user_id
+            user_id=user_id,
+            passkey_uuid=passkey_uuid,
         )
         raw_token = token.set_secure_token()
         db.session.add(token)

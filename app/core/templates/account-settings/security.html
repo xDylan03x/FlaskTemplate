@@ -19,6 +19,9 @@
         <div class="mt-4 flex flex-wrap gap-2">
             <a class="btn btn-sm btn-soft" href="{{ url_for('core.change_password') }}">Change Password</a>
             <a class="btn btn-sm btn-soft" href="{{ url_for('core.login_history') }}">Login History</a>
+            {% if config.ENABLE_PASSKEYS and ((config.TWILIO_SERVICE_SID and current_user.status == 'active') or current_user.passkey_identity) %}
+                <a class="btn btn-sm btn-soft" href="{{ url_for('core.passkeys') }}">Passkeys</a>
+            {% endif %}
             {% if not current_user.totp_verified %}
                 <button type="submit" class="btn btn-sm btn-soft" formaction="{{ url_for('core.enable_totp') }}" formmethod="post">Enable TOTP</button>
             {% endif %}
