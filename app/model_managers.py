@@ -402,7 +402,9 @@ class NotificationManager:
         return len(users)
 
     @staticmethod
-    def send_notification(user: User, title: str, body: str, category: NotificationCategory, link: str|None = None, sender: str|User = "System", channels: list[str]|None = None) -> None:
+    def send_notification(user: User, title: str, body: str, category: NotificationCategory,
+                          link: str | None = None, sender: str | User = "System", channels: list[str] | None = None,
+                          *, email_body: str | None = None) -> None:
         # Determine sender information
         sender_title = sender
         author_name = None if sender == "System" else sender
@@ -422,7 +424,8 @@ class NotificationManager:
         # Add notification records to database
         notifications_to_send = []
         for channel in channels_to_send:
-            notification_record = UserNotification(title=title, body=body, link=link, sender=sender_title, category=category.value, channel=channel, status="pending", user_id=user.id)
+            channel_body = email_body if channel == 'email' and email_body is not None else body
+            notification_record = UserNotification(title=title, body=channel_body, link=link, sender=sender_title, category=category.value, channel=channel, status="pending", user_id=user.id)
             notifications_to_send.append(notification_record)
             db.session.add(notification_record)
         db.session.commit()

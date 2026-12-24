@@ -80,7 +80,14 @@ def _get_login_device(user, login_token):
         if login_token.create_account:
             user_device.device_trusted = True
         manage_url = url_for('core.manage_device', uuid36=user_device.uuid36, _external=True)
-        NotificationManager.send_notification(user, "New Device Login", "A new device has logged in to your account. Please use the link below to manage it.", NotificationCategory.NEW_DEVICE_LOGIN, link=manage_url)
+        device = parse_user_agent(user_agent)
+        device_parts = (device['device_type'], device['device_model'], device['device_os'], device['browser'])
+        device_summary = ' · '.join(part for part in device_parts if part) or 'Unknown device'
+        login_ip = request.remote_addr or 'Unavailable'
+        body = 'A new device has logged in to your account. Please use the link below to manage it.'
+        email_body = f'{body}\n\nDevice: {device_summary}\nLogin IP: {login_ip}'
+        NotificationManager.send_notification(user, 'New Device Login', body, NotificationCategory.NEW_DEVICE_LOGIN,
+                                              link=manage_url, email_body=email_body)
 
     devices[user.id] = user_device
     user_device.user_agent = user_agent[:256]
