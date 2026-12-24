@@ -50,7 +50,7 @@ def create_app(cfg: Config = Config) -> Flask:
     if app.config.get("BEHIND_PROXY"):
         app.wsgi_app = ProxyFix(
             app.wsgi_app,
-            x_for=1,
+            x_for=app.config.get("PROXY_X_FOR_HOPS", 1),
             x_proto=1,
             x_host=1,
             x_port=1,

@@ -91,6 +91,12 @@ class Config:
         self.SENTRY_DSN = os.environ.get("SENTRY_DSN", None)
 
         self.BEHIND_PROXY = os.getenv("BEHIND_PROXY", "false").lower() in ("true", "1", "t")
+        try:
+            self.PROXY_X_FOR_HOPS = int(os.environ.get("PROXY_X_FOR_HOPS", "1"))
+        except ValueError as error:
+            raise RuntimeError("PROXY_X_FOR_HOPS must be a positive integer.") from error
+        if self.PROXY_X_FOR_HOPS < 1:
+            raise RuntimeError("PROXY_X_FOR_HOPS must be a positive integer.")
 
         # Other Checks
         if self.ADMIN_PANEL:

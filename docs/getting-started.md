@@ -193,7 +193,7 @@ See [SendGrid sender verification](https://www.twilio.com/docs/sendgrid/ui/accou
 
 ### Twilio: verification codes and text messages
 
-1. In your [Twilio account](https://www.twilio.com/try-twilio), copy the Account SID (`AC...`) to `TWILIO_ACCOUNT_SID`. Create one [Restricted API key](https://www.twilio.com/docs/iam/api-keys/restricted-api-keys) in US1 per deployment. Save its SID (`SK...`) and secret as `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` in that deployment's runtime environment. Use the permissions listed below.
+1. In your [Twilio account](https://www.twilio.com/try-twilio), copy the Account SID (`AC...`) to `TWILIO_ACCOUNT_SID`. For deployments with passkeys disabled, create one [Restricted API key](https://www.twilio.com/docs/iam/api-keys/restricted-api-keys) in US1 per deployment and grant the permissions listed below. For deployments with passkeys enabled, use a Standard key as described under [Passkey management](#passkey-management). Save the key's SID (`SK...`) and secret as `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` in the deployment's runtime environment.
 2. Set `TWILIO_SERVICE_SID` to your Verify Service SID (`VA...`). For a new setup, create a **Verify Service** with the app's display name and six-digit codes. When switching an existing deployment to an API key, keep its Account SID and Verify Service SID to preserve authenticator enrollments.
 3. To support email 2FA, create a second active SendGrid Dynamic Template containing `{{twilio_code}}` in its body. Create a Verify email integration using the verified sender, a SendGrid API key, and that template ID, then associate it with your Verify Service. This template ID is configured in Twilio, not in `SENDGRID_EMAIL_TEMPLATE_ID`.
 4. For ordinary text messages, obtain an SMS-capable Twilio phone number and complete any messaging setup required by Twilio for its use. Store it in `FROM_PHONE_NUMBER` in E.164 format, such as `+12025550123`. Replace the example file's placeholder number.
@@ -216,7 +216,9 @@ Follow the official [Verify quickstarts](https://www.twilio.com/docs/verify/quic
 
 #### Passkey management
 
-Passkeys are off by default. In [Twilio Verify](https://www.twilio.com/docs/verify/api/service), update the existing service identified by `TWILIO_SERVICE_SID` with your relying party domain, name, and exact HTTPS origin. The same service continues to handle verification codes and authenticator apps. Validate that the deployment’s Restricted key can create, verify, and delete passkey factors and create and approve passkey challenges in staging. Then set `ENABLE_PASSKEYS="true"`.
+Passkeys are off by default. Use a Standard Twilio API key for deployments that enable them. A Restricted key failed in testing, so a Standard key appears to be required for the Verify passkey endpoints. Set `TWILIO_API_KEY_SID` and `TWILIO_API_KEY_SECRET` to the Standard key's credentials. [Twilio API key types](https://www.twilio.com/docs/iam/api-keys#types-of-api-keys)
+
+In [Twilio Verify](https://www.twilio.com/docs/verify/api/service), update the existing service identified by `TWILIO_SERVICE_SID` with your relying party domain, name, and exact HTTPS origin. The same service continues to handle verification codes and authenticator apps. Set `ENABLE_PASSKEYS="true"` in staging and test enrollment, sign-in, and removal before enabling it in production.
 
 Users can manage their passkeys under **Account Settings → Security → Passkeys** after a fresh login. Choose **Add Passkey** to open the setup page. Enrollment requires a browser with native WebAuthn JSON support. Enrolled users can choose **Log In With A Passkey** or select **Passkey** when prompted for a second factor. When a passkey sign-in requires 2FA under the account’s policy, the user chooses a different method for the second factor.
 
@@ -287,7 +289,8 @@ Create a Python/Flask project in Sentry and copy its project DSN into `SENTRY_DS
 | `BYPASS_AUTHENTICATION` | Set `true` to log in with an eligible account's email and leave the password blank. Only works when `FLASK_ENV=development`; skips password checks and 2FA and flashes a warning after login. Defaults to `false`. |
 | `ADMIN_PANEL` | Enables the diagnostic/admin panel when `true`; the production example uses `false`. Access also requires the relevant user permission. |
 | `TRUSTED_HOSTS` | Comma-separated accepted hostnames, without schemes or paths, such as `localhost:8080,127.0.0.1:8080` or `app.example.com`. Whitespace and empty entries are ignored. Production requires at least one hostname; missing or empty values use localhost defaults in development. Keep this aligned with the URLs people use. |
-| `BEHIND_PROXY` | Set `true` only when the app is behind one trusted reverse proxy that supplies forwarding headers. The app applies ProxyFix for one proxy hop. Use `false` for direct local access. |
+| `BEHIND_PROXY` | Set `true` only when Flask is reachable exclusively through a trusted reverse proxy that controls the forwarding headers. Use `false` for direct access. |
+| `PROXY_X_FOR_HOPS` | Number of trusted proxy hops represented in `X-Forwarded-For` when `BEHIND_PROXY` is `true`. Defaults to `1`. Login history uses the resolved client address. The app trusts one hop for forwarded scheme, host, and port. |
 | `APP_PORT` | Gunicorn's local bind port. The Flask development server still needs its own `--port` argument. |
 | `GUNICORN_WORKERS` | Number of worker processes; example value `2`. |
 | `GUNICORN_THREADS` | Threads per worker; example value `4`. |
@@ -305,6 +308,14 @@ gunicorn --config gunicorn.conf.py wsgi:app
 ```
 
 Gunicorn binds to `127.0.0.1:$APP_PORT`; the reverse proxy forwards traffic to that port. Use your deployment platform's secret/environment configuration instead of sourcing a file when available.
+
+#### Client IPs with Cloudflare and Coolify
+
+For a proxied Cloudflare DNS record with Coolify's Traefik as the origin proxy, Cloudflare forwards the visitor's IP and Traefik appends Cloudflare's IP to `X-Forwarded-For`. With the default one-hop setting, Flask sees the Cloudflare IP. See [Cloudflare's forwarding header reference](https://developers.cloudflare.com/fundamentals/reference/http-headers/#x-forwarded-for).
+
+1. In Coolify, open **Servers → your server → Proxy → Configuration**. On each Traefik entry point that serves the app through Cloudflare, set `forwardedHeaders.trustedIPs` to the current Cloudflare IPv4 and IPv6 ranges and keep `forwardedHeaders.insecure` disabled. For example, add `--entrypoints.https.forwardedheaders.trustedips=<comma-separated Cloudflare CIDRs>` to the proxy's Compose `command` list for the `https` entry point. Save the configuration and restart the proxy. [Coolify proxy configuration](https://coolify.io/docs/core/networking/proxy/traefik/overview), [Traefik forwarding headers](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/#forwarded-headers), [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
+2. When all requests for the app pass through both Cloudflare and Traefik, set `BEHIND_PROXY="true"` and `PROXY_X_FOR_HOPS="2"` in the app's runtime environment. Keep the app port private and restrict access to the app's origin route to Cloudflare. With a single reverse proxy, including Coolify with a DNS-only Cloudflare record, keep the hop count at `1`.
+3. Redeploy the app, sign in through the public hostname, and check **Account Settings → Security → Login History** for the visitor IP on the new entry. Earlier entries show the address recorded at the time.
 
 ### Checking the completed setup
 

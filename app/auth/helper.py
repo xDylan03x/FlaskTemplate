@@ -1,5 +1,5 @@
 from urllib.parse import urlparse
-from flask import request, current_app
+from flask import current_app
 from app import twilio_client
 import hashlib
 import requests
@@ -16,15 +16,6 @@ def get_oauth_providers():
         if brand in names and provider and provider.get('client_id') and provider.get('client_secret'):
             providers.append({'key': key, 'brand': brand, 'name': provider.get('name') or names[brand]})
     return providers
-
-
-def get_ip_from_request(request_object: request) -> str:
-    """Extract the client's IP address from a Flask request object."""
-    if request_object.headers.get('X-Forwarded-For'):
-        ip = request_object.headers.get('X-Forwarded-For').split(',')[0].strip()
-    else:
-        ip = request_object.remote_addr
-    return ip
 
 
 def twilio_verify_send(to: str, channel: str) -> None:

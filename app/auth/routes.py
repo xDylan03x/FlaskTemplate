@@ -4,7 +4,7 @@ from uuid import uuid4
 import requests
 from python_http_client.exceptions import HTTPError as SendGridHTTPError
 from twilio.base.exceptions import TwilioRestException
-from app.auth.helper import get_ip_from_request, twilio_verify_send, twilio_verify_check, hibp_password_check, get_oauth_providers
+from app.auth.helper import twilio_verify_send, twilio_verify_check, hibp_password_check, get_oauth_providers
 from app.models import NotificationCategory, Passkey, UserDevice
 from app.model_managers import UserManager, LoginTokenManager, LoginRecordManager, UserDeviceManager, \
     NotificationManager
@@ -754,7 +754,7 @@ def login_with_token(raw_token: str):
         flash('Your phone number has been successfully verified.', 'success')
         body = f'The phone number ({user.phone_number}) associated with your {sm.system_setting("application.name")} account has just been verified.\n\nIf you did not perform this action, please secure your account immediately.'
         NotificationManager.send_notification(user, 'Phone Number Verified', body, NotificationCategory.PHONE_NUMBER_CHANGE)
-    LoginRecordManager.create_login_record(user.id, get_ip_from_request(request), user_agent, login_token, user_device)
+    LoginRecordManager.create_login_record(user.id, request.remote_addr, user_agent, login_token, user_device)
     # A credential change during redemption must not grant a session with the new identity.
     if user.get_id() != authenticated_user_id or not user.can_login() or not _passkey_login_valid(login_token, user):
         flash(TOKEN_EXPIRED_MESSAGE, 'error')
